@@ -1,0 +1,513 @@
+--
+-- NEX Garages — server core: vehicle lists, store/takeout validation + payment, transfers.
+--
+
+--
+-- Money helpers
+--
+
+---@param src integer
+---@param amount number
+---@param societyJob? string|false job fund that receives the payment
+---@return boolean paid
+local function chargePlayer(src, amount, societyJob)
+  if not amount or amount <= 0 then return true end
+
+  if not Nex.Bridge.Server.PlayerRemoveMoney(src, amount, "bank") then
+    return false
+  end
+
+  if societyJob and societyJob ~= "" and societyJob ~= false then
+    Nex.Bridge.Server.PayIntoSocietyFund(societyJob, amount)
+  end
+
+  return true
+end
+
+--
+-- Row ownership resolution
+--
+
+-- Which right does this player have over the row: personal / job / gang ownership
+---@param src integer
+---@param row table
+---@return "personal"|"job"|"gang"|false origin, string matchedIdentifier
+local function resolveOwnership(src, row)
+  local _, identifier, jobName, gangName = Nex.DB.PlayerIdentifiers(src)
+  local rowIdentifier = row[Nex.Bridge.PlayerIdentifier]
+
+  if row.job_vehicle == 1 then
+    if jobName ~= "" and rowIdentifier == jobName then
+      local job = Nex.Bridge.Server.GetPlayerJob(src)
+      if (row.job_vehicle_rank or 0) <= (job and job.grade or 0) then
+        return "job", jobName
+      end
+    end
+    return false, ""
+  end
+
+  if row.gang_vehicle == 1 then
+    if gangName ~= "" and rowIdentifier == gangName then
+      return "gang", gangName
+    end
+    return false, ""
+  end
+
+  if rowIdentifier == identifier then
+    return "personal", identifier
+  end
+
+  return false, ""
+end
+
+--
+-- Vehicle lists
+--
+
+local function attachStates(rows, garageId, uniqueLocations)
+  for _, row in ipairs(rows) do
+    row.state = Nex.DB.RowState(row, garageId, uniqueLocations)
+    if row.state == "impounded" or row.state == "elsewhere" then
+      row.location = row.garage_id
+    else
+      row.location = garageId
+    end
+  end
+  return rows
+end
+
+lib.callback.register("nex_garages:server:get-garage-vehicles", function(src, garageId)
+  local allowed, garage = IsGarageAccessibleToPlayer(src, garageId)
+  if not allowed or not garage then return { vehicles = {} } end
+
+  local _, identifier, jobName, gangName = Nex.DB.PlayerIdentifiers(src)
+  local rows = {}
+
+  if garage.garageType == "job" then
+    local job = Nex.Bridge.Server.GetPlayerJob(src)
+    rows = Nex.DB.GetJobVehicles(jobName, job and job.grade or 0)
+    -- "owned" job garages also give access to your personal vehicles
+    if garage.vehiclesType == "owned" then
+      for _, row in ipairs(Nex.DB.GetPlayerVehicles(identifier)) do rows[#rows + 1] = row end
+    end
+  elseif garage.garageType == "gang" then
+    rows = Nex.DB.GetGangVehicles(gangName, 99)
+    if garage.vehiclesType == "personal" then
+      for _, row in ipairs(Nex.DB.GetPlayerVehicles(identifier)) do rows[#rows + 1] = row end
+    end
+  else
+    rows = Nex.DB.GetPlayerVehicles(identifier)
+  end
+
+  -- In unique-location mode job/gang garages only show vehicles parked there or left out
+  if (garage.garageType == "job" or garage.garageType == "gang") and garage.uniqueLocations then
+    local filtered = {}
+    for _, row in ipairs(rows) do
+      if row.garage_id == garageId or row.in_garage == 0 or row.impound == 1 then
+        filtered[#filtered + 1] = row
+      end
+    end
+    rows = filtered
+  end
+
+  return { vehicles = attachStates(rows, garageId, garage.uniqueLocations) }
+end)
+
+--
+-- Store vehicle
+--
+
+---@param src integer
+---@param plate string
+---@param garageId string
+---@param model string|number|nil
+---@return table result { ok, row?, origin?, notice? }
+local function validateStore(src, plate, garageId, model)
+  local allowed, garage = IsGarageAccessibleToPlayer(src, garageId)
+  if not allowed or not garage then
+    return { ok = false, notice = Locale.actionNotAllowedError }
+  end
+
+  if garage.garageType == "impound" then
+    return { ok = false, notice = Locale.vehicleStoreError }
+  end
+
+  local row = Nex.DB.GetVehicleByPlate(plate)
+  if not row then
+    return { ok = false, notice = Locale.vehicleNotOwnedError }
+  end
+
+  if row.impound == 1 then
+    return { ok = false, notice = Locale.vehicleStoreError }
+  end
+
+  local origin = resolveOwnership(src, row)
+  if not origin then
+    return { ok = false, notice = Locale.vehicleNotYoursError }
+  end
+
+  -- Job/gang vehicles only in matching society garages; no society vehicles in public garages
+  if origin == "job" and garage.garageType ~= "job" then
+    return { ok = false, notice = Locale.insertVehiclePublicError }
+  end
+  if origin == "gang" and garage.garageType ~= "gang" then
+    return { ok = false, notice = Locale.insertVehiclePublicError }
+  end
+  if origin == "personal" and (garage.garageType == "job" or garage.garageType == "gang") then
+    local personalOk = (garage.garageType == "job" and garage.vehiclesType == "owned")
+      or (garage.garageType == "gang" and garage.vehiclesType == "personal")
+    if not personalOk then
+      return { ok = false, notice = Locale.vehicleStoreError }
+    end
+  end
+
+  -- Extra security: entity model must match the DB row
+  if Nex.Config.Spawning.checkVehicleModel and model then
+    local rowModel = Nex.Bridge.Server.GetModelColumn(row)
+    if rowModel then
+      local rowHash = type(rowModel) == "number" and rowModel or joaat(rowModel)
+      local entHash = type(model) == "number" and model or joaat(model)
+      if rowHash ~= entHash then
+        return { ok = false, notice = Locale.vehicleStoreError }
+      end
+    end
+  end
+
+  return { ok = true, row = row, origin = origin }
+end
+
+lib.callback.register("nex_garages:server:can-store-vehicle", function(src, plate, garageId, model)
+  return validateStore(src, plate, garageId, model)
+end)
+
+lib.callback.register("nex_garages:server:store-vehicle", function(src, plate, garageId, stats)
+  local result = validateStore(src, plate, garageId, nil)
+  if not result.ok then return false end
+
+  stats = stats or {}
+  local dbStats = {
+    fuel = math.max(0, math.min(100, tonumber(stats.fuel) or 100)),
+    body = math.max(0, math.min(1000, tonumber(stats.body) or 1000)),
+    engine = math.max(0, math.min(1000, tonumber(stats.engine) or 1000)),
+    damage = stats.damage and json.encode(stats.damage) or ""
+  }
+
+  local identifiers = Nex.DB.PlayerIdentifiers(src)
+  local updated = Nex.DB.StoreVehicle(plate, garageId, dbStats, identifiers)
+  if not updated or updated == 0 then return false end
+
+  if Nex.Config.Spawning.savePropsOnStore and stats.props and type(stats.props) == "table" then
+    Nex.DB.UpdateProps(plate, json.encode(stats.props))
+  end
+
+  sendWebhook(src, Nex.Webhooks.VehicleTakeOutAndInsert, "Vehicle Stored", "success", {
+    { key = "Plate", value = plate },
+    { key = "Garage", value = garageId }
+  })
+
+  return true
+end)
+
+--
+-- Take out vehicle
+--
+
+lib.callback.register("nex_garages:server:takeout-vehicle", function(src, plate, garageId)
+  local allowed, garage = IsGarageAccessibleToPlayer(src, garageId)
+  if not allowed or not garage then
+    return { ok = false, notice = Locale.actionNotAllowedError }
+  end
+
+  local row = Nex.DB.GetVehicleByPlate(plate)
+  if not row then
+    return { ok = false, notice = Locale.vehicleNotOwnedError }
+  end
+
+  local origin, matchedIdentifier = resolveOwnership(src, row)
+  local isImpoundLot = garage.garageType == "impound"
+  local whitelisted = isImpoundLot and IsImpoundWhitelisted(src, garage)
+
+  if not origin and not whitelisted then
+    return { ok = false, notice = Locale.vehicleNotYoursError }
+  end
+
+  -- Owner-side script hook may veto (registered client-side in config/hooks-client.lua)
+  local verified = lib.callback.await("nex_garages:client:takeout-vehicle-verification", src, plate, row, garageId)
+  if verified == false then
+    return { ok = false, notice = Locale.actionNotAllowedError }
+  end
+
+  local charged = 0
+
+  if row.impound == 1 then
+    -- Impounded vehicles only leave through their impound lot
+    if not isImpoundLot or row.garage_id ~= garageId then
+      return { ok = false, notice = Locale.actionNotAllowedError }
+    end
+
+    local impoundData = Nex.DB.RowImpoundData(row)
+
+    if not whitelisted then
+      if row.impound_retrievable ~= 1 then
+        return { ok = false, notice = Locale.actionNotAllowedError }
+      end
+
+      local availableAt = tonumber(impoundData.availableAt) or 0
+      if availableAt > os.time() then
+        return { ok = false, notice = Locale.actionNotAllowedError }
+      end
+
+      local fee = tonumber(impoundData.fee) or 0
+      if fee > 0 then
+        if not chargePlayer(src, fee, Nex.Config.Impound.societyFund) then
+          return { ok = false, notice = Locale.notEnoughMoneyError }
+        end
+        charged = fee
+      end
+    end
+
+    local destinationGarage = impoundData.prevGarage or garageId
+    Nex.DB.ImpoundReturnToGarage(plate, destinationGarage, false)
+
+    sendWebhook(src, Nex.Webhooks.Impound, "Vehicle Released from Impound", "success", {
+      { key = "Plate", value = plate },
+      { key = "Impound", value = garageId },
+      { key = "Fee", value = charged }
+    })
+
+    row = Nex.DB.GetVehicleByPlate(plate) or row
+    return { ok = true, row = row, origin = origin or "personal", charged = charged }
+  end
+
+  -- Regular takeout: impound whitelist grants no rights over non-impounded vehicles
+  if not origin then
+    return { ok = false, notice = Locale.vehicleNotYoursError }
+  end
+
+  if row.in_garage == 0 then
+    -- Vehicle was left out: "Return & Drive" for a towing fee (unless infinite spawns)
+    local infinite = Nex.Config.Retrieval.infiniteSpawns.public
+    if origin == "job" then infinite = Nex.Config.Retrieval.infiniteSpawns.job end
+    if origin == "gang" then infinite = Nex.Config.Retrieval.infiniteSpawns.gang end
+
+    if not infinite then
+      local fee = Nex.Config.Retrieval.returnCost or 0
+      if fee > 0 then
+        if not chargePlayer(src, fee, Nex.Config.Retrieval.returnCostSocietyFund) then
+          return { ok = false, notice = Locale.notEnoughMoneyError }
+        end
+        charged = fee
+      end
+    end
+
+    -- Despawn any existing entity with this plate so it can't be duplicated
+    for _, vehicle in ipairs(GetAllVehicles()) do
+      local vehPlate = GetVehicleNumberPlateText(vehicle)
+      if vehPlate and trimPlate(vehPlate) == plate then
+        DeleteEntity(vehicle)
+        break
+      end
+    end
+  elseif garage.uniqueLocations and row.garage_id ~= garageId then
+    return { ok = false, notice = Locale.actionNotAllowedError }
+  end
+
+  Nex.DB.DriveOut(matchedIdentifier, plate)
+  Nex.DB.UpdateGarageId(garageId, matchedIdentifier, plate)
+
+  sendWebhook(src, Nex.Webhooks.VehicleTakeOutAndInsert, "Vehicle Taken Out", "success", {
+    { key = "Plate", value = plate },
+    { key = "Garage", value = garageId }
+  })
+
+  row = Nex.DB.GetVehicleByPlate(plate) or row
+  return { ok = true, row = row, origin = origin, charged = charged }
+end)
+
+-- Client failed to spawn the vehicle: revert DB state + refund
+RegisterNetEvent("nex_garages:server:takeout-failed", function(plate, garageId, charged)
+  local src = source
+  local row = Nex.DB.GetVehicleByPlate(plate)
+  if not row then return end
+
+  local origin = resolveOwnership(src, row)
+  if not origin then return end
+
+  Nex.DB.SetInGarage(plate)
+  Nex.Bridge.Server.PlayerAddMoney(src, tonumber(charged) or 0, "bank")
+end)
+
+--
+-- Track left-out vehicle
+--
+
+lib.callback.register("nex_garages:server:get-vehicle-coords", function(src, plate)
+  local row = Nex.DB.GetVehicleByPlate(plate)
+  if not row then return false end
+  if not resolveOwnership(src, row) then return false end
+
+  for _, vehicle in ipairs(GetAllVehicles()) do
+    local vehPlate = GetVehicleNumberPlateText(vehicle)
+    if vehPlate and trimPlate(vehPlate) == plate then
+      local coords = GetEntityCoords(vehicle)
+      return { x = coords.x, y = coords.y, z = coords.z }
+    end
+  end
+
+  return false
+end)
+
+--
+-- Transfers
+--
+
+lib.callback.register("nex_garages:server:get-transfer-options", function(src, plate, currentGarageId)
+  local options = { garages = {}, players = {} }
+
+  local row = Nex.DB.GetVehicleByPlate(plate)
+  if not row then return options end
+
+  local origin = resolveOwnership(src, row)
+  if origin ~= "personal" then return options end
+
+  if Nex.Config.Transfers.betweenGarages then
+    local current = GetGarage(currentGarageId)
+
+    for garageId, garage in pairs(Nex.Garages) do
+      local include = garage.garageType == "personal"
+        and garage.type == (current and current.type or "car")
+        and garageId ~= currentGarageId
+
+      if include and Nex.Config.Transfers.blockUnregisteredGarages and not garage.registered then
+        include = false
+      end
+
+      if include then
+        options.garages[#options.garages + 1] = { id = garageId, label = garageId, current = false }
+      end
+    end
+
+    local identifier = Nex.Bridge.Server.GetPlayerIdentifier(src)
+    if identifier then
+      for _, priv in ipairs(GetPrivateGaragesForPlayer(identifier)) do
+        if priv.name ~= currentGarageId then
+          options.garages[#options.garages + 1] = { id = priv.name, label = priv.name, current = false }
+        end
+      end
+    end
+
+    table.sort(options.garages, function(a, b) return a.label < b.label end)
+  end
+
+  if Nex.Config.Transfers.betweenPlayers then
+    for _, player in ipairs(Nex.Bridge.Server.GetPlayers()) do
+      if player.id ~= src then
+        options.players[#options.players + 1] = {
+          id = player.id,
+          name = Nex.Config.Transfers.hidePlayerNames and ("ID " .. player.id) or player.name
+        }
+      end
+    end
+  end
+
+  return options
+end)
+
+lib.callback.register("nex_garages:server:transfer-garage", function(src, plate, toGarageId, currentGarageId)
+  if not Nex.Config.Transfers.betweenGarages then
+    return { ok = false, notice = Locale.actionNotAllowedError }
+  end
+
+  local row = Nex.DB.GetVehicleByPlate(plate)
+  if not row then return { ok = false, notice = Locale.vehicleNotOwnedError } end
+
+  local origin, matchedIdentifier = resolveOwnership(src, row)
+  if origin ~= "personal" then
+    return { ok = false, notice = Locale.vehicleNotYoursError }
+  end
+
+  local target = GetGarage(toGarageId)
+  if not target or (target.garageType ~= "personal" and target.garageType ~= "private") then
+    return { ok = false, notice = Locale.noAvailableGarages }
+  end
+
+  if Nex.Config.Transfers.blockUnregisteredGarages and not target.registered then
+    return { ok = false, notice = Locale.actionNotAllowedError }
+  end
+
+  if target.garageType == "private" then
+    local privAllowed = IsGarageAccessibleToPlayer(src, toGarageId)
+    if not privAllowed then
+      return { ok = false, notice = Locale.actionNotAllowedError }
+    end
+  end
+
+  -- Owner-side script hook may veto
+  local verified = lib.callback.await("nex_garages:client:transfer-garage-verification", src, currentGarageId, row.garage_id, toGarageId, plate)
+  if verified == false then
+    return { ok = false, notice = Locale.actionNotAllowedError }
+  end
+
+  local cost = Nex.Config.Transfers.garageCost or 0
+  if cost > 0 and not chargePlayer(src, cost, false) then
+    return { ok = false, notice = Locale.notEnoughMoneyError }
+  end
+
+  Nex.DB.UpdateGarageId(toGarageId, matchedIdentifier, plate)
+  Nex.DB.SetInGarage(plate)
+
+  sendWebhook(src, Nex.Webhooks.VehicleGarageTransfer, "Vehicle Garage Transfer", "success", {
+    { key = "Plate", value = plate },
+    { key = "From", value = row.garage_id or "?" },
+    { key = "To", value = toGarageId }
+  })
+
+  return { ok = true, notice = Locale.vehicleTransferSuccessGeneral }
+end)
+
+lib.callback.register("nex_garages:server:transfer-player", function(src, plate, targetId)
+  if not Nex.Config.Transfers.betweenPlayers then
+    return { ok = false, notice = Locale.actionNotAllowedError }
+  end
+
+  local row = Nex.DB.GetVehicleByPlate(plate)
+  if not row then return { ok = false, notice = Locale.vehicleNotOwnedError } end
+
+  local origin, matchedIdentifier = resolveOwnership(src, row)
+  if origin ~= "personal" then
+    return { ok = false, notice = Locale.vehicleNotYoursError }
+  end
+
+  -- Some vehicles are blocked from player transfers
+  local model = Nex.Bridge.Server.GetModelColumn(row)
+  if model and tableContains(Nex.Config.Transfers.playerBlacklist or {}, model) then
+    return { ok = false, notice = Locale.actionNotAllowedError }
+  end
+
+  local targetSrc = tonumber(targetId)
+  local targetIdentifier = targetSrc and Nex.Bridge.Server.GetPlayerIdentifier(targetSrc)
+  if not targetIdentifier then
+    return { ok = false, notice = Locale.playerNotOnlineError }
+  end
+
+  -- Owner-side script hook may veto
+  local verified = lib.callback.await("nex_garages:client:transfer-vehicle-verification", src, src, targetSrc, plate)
+  if verified == false then
+    return { ok = false, notice = Locale.actionNotAllowedError }
+  end
+
+  Nex.DB.UpdateOwner(targetIdentifier, matchedIdentifier, plate)
+
+  TriggerClientEvent("nex_garages:client:TransferVehicle:config", src, plate, targetSrc)
+
+  local targetInfo = Nex.Bridge.Server.GetPlayerInfo(targetSrc)
+  Nex.Bridge.Server.Notify(targetSrc, localeFormat(Locale.vehicleReceived, plate), "success")
+
+  sendWebhook(src, Nex.Webhooks.VehiclePlayerTransfer, "Vehicle Player Transfer", "success", {
+    { key = "Plate", value = plate },
+    { key = "New Owner", value = string.format("%s (%s)", targetInfo and targetInfo.name or "?", targetIdentifier) }
+  })
+
+  local targetName = Nex.Config.Transfers.hidePlayerNames and ("ID " .. targetSrc) or (targetInfo and targetInfo.name or targetSrc)
+  return { ok = true, notice = localeFormat(Locale.vehicleTransferSuccess, targetName) }
+end)

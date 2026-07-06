@@ -1,0 +1,75 @@
+# nex_garages NUI Contract (rebuilt)
+
+Single source of truth between `core/client/app.lua` and the React app.
+
+## Lua → UI (SendNUIMessage; `{ action, data }`)
+
+| action | data | purpose |
+|---|---|---|
+| `nex:openGarage` | see GaragePayload below | open main garage panel (personal/job/gang/impound/private all use this) |
+| `nex:openSpawner` | `{ garageId, garageLabel, vehicleType, vehicles: SpawnerVehicle[], locale, format }` | job garage "spawner" list |
+| `nex:openImpoundLot` | `{ plate, model, name, lots: string[], timeOptions: number[], locale, format }` | police `iv` command modal |
+| `nex:openPrivateGarages` | `{ garages: PrivGarage[], players: Player[], locale, format }` | `/privategarages` admin UI |
+| `nex:openPlateModal` | `{ plate, locale }` | `/vplate` admin modal |
+| `nex:close` | – | force-close UI |
+
+### GaragePayload
+```
+{
+  garageId: string,
+  garageLabel: string,
+  garageType: "personal" | "job" | "gang" | "impound" | "private",
+  vehicleType: "car" | "air" | "sea",
+  canGoInside: boolean,
+  isImpoundWhitelisted: boolean,   // police view at impound: extra actions
+  vehicles: Vehicle[],
+  transfers: { betweenGarages: boolean, betweenPlayers: boolean, cost: number },
+  returnCost: number,
+  locale: table of Locale strings,
+  format: { locale: "en-US", currency: "USD" }
+}
+```
+
+### Vehicle
+```
+{
+  plate, name, model,            // name = nickname or label
+  fuel: 0-100, engine: 0-100, body: 0-100,   // engine/body scaled from 0-1000 by client
+  state: "here" | "elsewhere" | "out" | "impounded",
+  location: string,              // garage label or impound name
+  impound: false | { by, reason, fee, retrievable, availableAt (unix ms | 0), canRelease },
+  canTransfer: boolean,
+  image: string | false          // nui://vehicle_images/<model>.png if exists
+}
+```
+
+### SpawnerVehicle
+`{ index, model, name, plate|false, minJobGrade, locked: boolean, livery, extras, hasSetupMenu: boolean }`
+
+## UI → Lua (RegisterNUICallback; POST json, respond json)
+
+| callback | body | response |
+|---|---|---|
+| `nex:close` | `{}` | `{}` (releases focus) |
+| `nex:takeOut` | `{ plate }` | `{ ok, notice? }` — handles here / return&drive / impound-release fee server-side |
+| `nex:track` | `{ plate }` | `{ ok }` sets waypoint blip |
+| `nex:goInside` | `{}` | `{ ok }` closes UI + starts interior enter |
+| `nex:getTransferOptions` | `{ plate }` | `{ garages: [{id,label,current}], players: [{id,name}] }` |
+| `nex:transferGarage` | `{ plate, toGarageId }` | `{ ok, notice? }` |
+| `nex:transferPlayer` | `{ plate, targetId }` | `{ ok, notice? }` |
+| `nex:spawnJobVehicle` | `{ index, livery?, extras? }` | `{ ok }` |
+| `nex:getVehicleSetup` | `{ index }` | `{ liveries: n, extras: number[] }` (client probes model) |
+| `nex:impoundConfirm` | `{ plate, lot, reason, retrievable, timeHours, fee }` | `{ ok }` (police `iv` flow) |
+| `nex:impoundReturnToOwner` | `{ plate }` | `{ ok }` (police at impound garage view) |
+| `nex:privGarage:create` | `{ name, type, owners:[{identifier,name}], coords:{x,y,z,h}|"current", distance }` | `{ ok, garages }` |
+| `nex:privGarage:update` | `{ id, ...same }` | `{ ok, garages }` |
+| `nex:privGarage:delete` | `{ id }` | `{ ok, garages }` |
+| `nex:privGarage:getCoords` | `{}` | `{ x,y,z,h }` current player position |
+| `nex:plateConfirm` | `{ plate, newPlate }` | `{ ok, notice? }` |
+
+Escape key: UI listens for `keydown Escape` → posts `nex:close`.
+
+## CEF constraints honored
+- No `backdrop-filter`, no `:has()`, no native CSS nesting, no `oklch`, no container queries.
+- Tailwind v3 (compiles to rgb()), Vite build target `chrome103`.
+- Fonts bundled locally (extracted Inter + JetBrains Mono woff2), no external requests.

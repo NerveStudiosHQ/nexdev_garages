@@ -1,0 +1,101 @@
+--
+-- NEX Garages — spawning support: server-setter creation, spawner plates, job spawner lists.
+--
+
+-- Server-setter spawn path (Nex.Config.Spawning.useServerSetter)
+lib.callback.register("nex_garages:server:spawn-vehicle", function(src, model, point, vehicleType)
+  local hash = type(model) == "number" and model or joaat(model)
+
+  local vehicle = CreateVehicleServerSetter(hash, vehicleType or "automobile", point.x, point.y, point.z, point.w or 0.0)
+
+  local timeout = os.clock() + 5.0
+  while not DoesEntityExist(vehicle) and os.clock() < timeout do
+    Wait(25)
+  end
+
+  if not DoesEntityExist(vehicle) then return false end
+  return NetworkGetNetworkIdFromEntity(vehicle)
+end)
+
+--
+-- Spawner plates (job garage "spawner" vehicles)
+--
+
+local PLATE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+
+local function randomPlateChars(length)
+  local out = {}
+  for i = 1, length do
+    local idx = math.random(1, #PLATE_CHARS)
+    out[i] = PLATE_CHARS:sub(idx, idx)
+  end
+  return table.concat(out)
+end
+
+lib.callback.register("nex_garages:server:generate-spawner-plate", function(_, prefix)
+  local plate
+
+  for _ = 1, 25 do
+    if prefix and type(prefix) == "string" and prefix ~= "" then
+      local prefixUpper = prefix:upper():sub(1, 6)
+      plate = prefixUpper .. randomPlateChars(8 - #prefixUpper)
+    else
+      plate = randomPlateChars(8)
+    end
+
+    if not Nex.DB.PlateExists(plate) then
+      return plate
+    end
+  end
+
+  return plate
+end)
+
+--
+-- Job spawner lists
+--
+
+---@param src integer
+---@param garageId string
+---@return table|nil garage, number grade
+local function getSpawnerGarage(src, garageId)
+  local allowed, garage = IsGarageAccessibleToPlayer(src, garageId)
+  if not allowed or not garage then return nil, 0 end
+  if garage.garageType ~= "job" or garage.vehiclesType ~= "spawner" then return nil, 0 end
+
+  local job = Nex.Bridge.Server.GetPlayerJob(src)
+  return garage, job and job.grade or 0
+end
+
+lib.callback.register("nex_garages:server:get-job-spawner-vehicles", function(src, garageId)
+  local garage, grade = getSpawnerGarage(src, garageId)
+  if not garage then return false end
+
+  local vehicles = {}
+  for index, entry in ipairs(garage.vehicles or {}) do
+    vehicles[#vehicles + 1] = {
+      index = index,
+      model = entry.model,
+      nickname = entry.nickname,
+      plate = entry.plate,
+      minJobGrade = entry.minJobGrade or 0,
+      locked = (entry.minJobGrade or 0) > grade,
+      livery = entry.livery,
+      extras = entry.extras or {},
+      hasSetupMenu = garage.showLiveriesExtrasMenu or false
+    }
+  end
+
+  return { vehicles = vehicles }
+end)
+
+lib.callback.register("nex_garages:server:get-job-spawner-entry", function(src, garageId, index)
+  local garage, grade = getSpawnerGarage(src, garageId)
+  if not garage then return false end
+
+  local entry = (garage.vehicles or {})[tonumber(index)]
+  if not entry then return false end
+  if (entry.minJobGrade or 0) > grade then return false end
+
+  return entry
+end)

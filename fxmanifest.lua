@@ -1,0 +1,51 @@
+fx_version "cerulean"
+game "gta5"
+lua54 "yes"
+
+name "nex_garages"
+author "NEX.dev (donk & 6disr)"
+description "NEX Garages — garage & impound system for QBCore / Qbox / ESX with a React NUI"
+version "1.0.0"
+
+shared_scripts {
+  "@ox_lib/init.lua",
+  "config/main.lua",
+  "config/garages.lua",
+  "core/shared.lua",
+  "bridge/init.lua",
+}
+
+client_scripts {
+  "bridge/client.lua",
+  "bridge/qb/client.lua",
+  "bridge/qbx/client.lua",
+  "bridge/esx/client.lua",
+  "config/hooks-client.lua",
+  "core/client/*.lua",
+}
+
+server_scripts {
+  "@oxmysql/lib/MySQL.lua",
+  "bridge/server.lua",
+  "bridge/qb/server.lua",
+  "bridge/esx/server.lua",
+  "config/hooks-server.lua",
+  "core/server/webhooks.lua",
+  "core/server/*.lua",
+}
+
+ui_page "web/dist/index.html"
+
+files {
+  "web/dist/index.html",
+  "web/dist/**/*",
+  "vehicle_images/*",
+  "install/*.sql",
+  "locales/*.json",
+}
+
+dependencies {
+  "oxmysql",
+  "ox_lib",
+  "/onesync",
+}

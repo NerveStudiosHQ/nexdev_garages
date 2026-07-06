@@ -1,0 +1,477 @@
+import React, { useMemo, useState } from "react"
+import { motion, AnimatePresence } from "motion/react"
+import { fetchNui } from "../lib/nui"
+import { makeFormatters, makeT, initials } from "../lib/format"
+import { Panel, PrimaryButton, OutlineButton, StatBar, Modal, Select } from "./ui"
+import { mockTransferOptions } from "../lib/mock"
+
+const PER_PAGE = 50
+
+export default function GarageScreen({ data, onClose, flash, toast }) {
+  const {
+    garageId,
+    garageLabel,
+    garageType,
+    canGoInside,
+    isImpoundWhitelisted,
+    vehicles: initialVehicles,
+    transfers,
+    returnCost,
+    locale,
+    format,
+  } = data
+
+  const t = makeT(locale)
+  const fmt = makeFormatters(format)
+
+  const [vehicles, setVehicles] = useState(initialVehicles || [])
+  const [search, setSearch] = useState("")
+  const [expandedPlate, setExpandedPlate] = useState(null)
+  const [page, setPage] = useState(0)
+  const [transferFor, setTransferFor] = useState(null) // vehicle being transferred
+  const [busy, setBusy] = useState(false)
+
+  const isImpound = garageType === "impound"
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return vehicles
+    return vehicles.filter(
+      (v) => v.name.toLowerCase().includes(q) || v.plate.toLowerCase().includes(q)
+    )
+  }, [vehicles, search])
+
+  const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE))
+  const pageItems = filtered.slice(page * PER_PAGE, (page + 1) * PER_PAGE)
+
+  const removeVehicle = (plate) => setVehicles((list) => list.filter((v) => v.plate !== plate))
+
+  const takeOut = async (v) => {
+    if (busy) return
+    setBusy(true)
+    const resp = await fetchNui("nex:takeOut", { plate: v.plate }, { ok: true })
+    setBusy(false)
+    if (resp.ok) {
+      removeVehicle(v.plate)
+    } else if (resp.notice) {
+      flash(resp.notice)
+    }
+  }
+
+  const track = async (v) => {
+    await fetchNui("nex:track", { plate: v.plate }, { ok: true })
+    flash(`${v.name} — ${t("vehicleNotInGarage")}`)
+  }
+
+  const goInside = async () => {
+    await fetchNui("nex:goInside", {}, { ok: true })
+  }
+
+  const returnToOwner = async (v) => {
+    if (busy) return
+    setBusy(true)
+    const resp = await fetchNui("nex:impoundReturnToOwner", { plate: v.plate }, { ok: true })
+    setBusy(false)
+    if (resp.ok) removeVehicle(v.plate)
+    else if (resp.notice) flash(resp.notice)
+  }
+
+  return (
+    <Panel
+      icon={isImpound ? "⚠" : "▣"}
+      title={garageLabel || garageId}
+      onClose={onClose}
+      footerLeft={`${filtered.length} ${t("vehicles")}`}
+      toast={toast}
+    >
+      {/* Search row */}
+      <div className="flex items-center gap-[10px] px-5 py-[14px] border-b border-white/[0.06] flex-shrink-0">
+        <div className="flex items-center gap-[10px] flex-1 bg-white/5 border border-white/10 rounded-[10px] px-[14px] h-[42px] focus-within:border-white/30 transition-colors">
+          <span className="text-[14px] text-white/40">⌕</span>
+          <input
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(0)
+            }}
+            placeholder={t("search")}
+            className="bg-transparent border-none text-white font-sans text-[13.5px] font-medium w-full"
+          />
+        </div>
+        {canGoInside && !isImpound && (
+          <div
+            onClick={goInside}
+            className="h-[42px] px-[18px] flex items-center gap-2 bg-white text-black rounded-[10px] text-[13px] font-semibold cursor-pointer whitespace-nowrap flex-shrink-0 hover:bg-white/[0.82] transition-colors"
+          >
+            <span className="text-[12px]">↳</span>
+            <span>{t("goInside")}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Vehicle list */}
+      <div className="flex-1 overflow-y-auto min-h-0 flex flex-col">
+        {pageItems.map((v) => (
+          <VehicleRow
+            key={v.plate}
+            v={v}
+            t={t}
+            fmt={fmt}
+            garageLabel={garageLabel || garageId}
+            garageType={garageType}
+            isImpoundWhitelisted={isImpoundWhitelisted}
+            transfers={transfers}
+            returnCost={returnCost}
+            expanded={expandedPlate === v.plate}
+            onToggle={() => setExpandedPlate(expandedPlate === v.plate ? null : v.plate)}
+            onTakeOut={() => takeOut(v)}
+            onTrack={() => track(v)}
+            onTransfer={() => setTransferFor(v)}
+            onReturnToOwner={() => returnToOwner(v)}
+          />
+        ))}
+
+        {filtered.length === 0 && (
+          <div className="flex flex-col items-center gap-[10px] py-[90px] text-white/35">
+            <div className="text-[24px]">▢</div>
+            <div className="text-[13px] font-semibold">
+              {isImpound ? t("impoundNoVehicles") : t("noVehicles")}
+            </div>
+            {search && <div className="text-[12px]">{t("search")}</div>}
+          </div>
+        )}
+
+        {pages > 1 && (
+          <div className="flex items-center justify-center gap-3 py-3 text-[12px] text-white/60">
+            <span
+              onClick={() => setPage(Math.max(0, page - 1))}
+              className={`cursor-pointer px-2 py-1 rounded hover:bg-white/[0.06] ${page === 0 ? "opacity-30 pointer-events-none" : ""}`}
+            >
+              ← {t("previous")}
+            </span>
+            <span className="font-mono">
+              {t("page")} {page + 1} {t("of")} {pages}
+            </span>
+            <span
+              onClick={() => setPage(Math.min(pages - 1, page + 1))}
+              className={`cursor-pointer px-2 py-1 rounded hover:bg-white/[0.06] ${page >= pages - 1 ? "opacity-30 pointer-events-none" : ""}`}
+            >
+              {t("next")} →
+            </span>
+          </div>
+        )}
+      </div>
+
+      <TransferModal
+        vehicle={transferFor}
+        onClose={() => setTransferFor(null)}
+        onDone={(plate, notice) => {
+          setTransferFor(null)
+          removeVehicle(plate)
+          if (notice) flash(notice)
+        }}
+        t={t}
+        fmt={fmt}
+        transfers={transfers}
+      />
+    </Panel>
+  )
+}
+
+function VehicleRow({
+  v,
+  t,
+  fmt,
+  garageLabel,
+  garageType,
+  isImpoundWhitelisted,
+  transfers,
+  returnCost,
+  expanded,
+  onToggle,
+  onTakeOut,
+  onTrack,
+  onTransfer,
+  onReturnToOwner,
+}) {
+  const impounded = v.state === "impounded"
+  const out = v.state === "out"
+  const here = v.state === "here"
+  const elsewhere = v.state === "elsewhere"
+  const imp = v.impound || {}
+  const now = Date.now()
+  const impoundLocked = impounded && ((imp.availableAt || 0) > now || !imp.retrievable) && !isImpoundWhitelisted
+  const needsService = (v.engine || 0) < 30
+
+  const canTransfer =
+    !impounded &&
+    !out &&
+    v.canTransfer &&
+    garageType !== "impound" &&
+    garageType !== "job" &&
+    garageType !== "gang" &&
+    (transfers?.betweenGarages || transfers?.betweenPlayers)
+
+  let primaryLabel = null
+  let primaryAction = null
+
+  if (impounded) {
+    if (isImpoundWhitelisted) {
+      primaryLabel = t("vehicleTakeOut")
+      primaryAction = onTakeOut
+    } else if (!impoundLocked) {
+      primaryLabel = imp.fee > 0 ? `${t("vehicleTakeOut")} · ${fmt.money(imp.fee)}` : t("vehicleTakeOut")
+      primaryAction = onTakeOut
+    }
+  } else if (out) {
+    primaryLabel = returnCost > 0 ? `${t("vehicleReturnAndTakeOut")} · ${fmt.money(returnCost)}` : t("vehicleReturnAndTakeOut")
+    primaryAction = onTakeOut
+  } else if (here) {
+    primaryLabel = t("vehicleTakeOut")
+    primaryAction = onTakeOut
+  } else if (elsewhere && canTransfer) {
+    primaryLabel = t("vehicleTransfer")
+    primaryAction = onTransfer
+  }
+
+  return (
+    <div className="border-b border-white/5 flex-shrink-0">
+      {/* Row */}
+      <div
+        onClick={onToggle}
+        className={`flex items-center gap-[14px] px-5 py-[14px] cursor-pointer transition-colors hover:bg-white/[0.04] ${
+          expanded ? "bg-white/[0.04]" : ""
+        }`}
+      >
+        <div className="w-[86px] h-[50px] rounded-lg border border-white/[0.08] thumb-stripes flex items-center justify-center flex-shrink-0 text-[20px] font-bold text-white/[0.22] overflow-hidden">
+          {v.image ? (
+            <img src={v.image} alt="" className="w-full h-full object-cover" onError={(e) => (e.target.style.display = "none")} />
+          ) : (
+            initials(v.name)
+          )}
+        </div>
+
+        <div className="flex flex-col gap-[7px] flex-1 min-w-0">
+          <div className="text-[14.5px] font-semibold whitespace-nowrap overflow-hidden text-ellipsis">{v.name}</div>
+          <div className="flex items-center gap-[10px]">
+            <span className="font-mono text-[11px] font-semibold text-black bg-white rounded-[5px] px-[7px] py-[3px] whitespace-nowrap">
+              {v.plate}
+            </span>
+            {v.financed && (
+              <span className="flex items-center gap-[5px] text-[12px] font-medium text-white/55 whitespace-nowrap">
+                <span className="w-[5px] h-[5px] rounded-full bg-white/55 inline-block" />
+                Active finance
+              </span>
+            )}
+            {needsService && (
+              <span className="text-[11px] font-medium text-white/45 border border-white/[0.14] rounded-[5px] px-[6px] py-[2px] whitespace-nowrap">
+                {t("vehicleNeedsService")}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 flex-shrink-0">
+          {here && (
+            <span className="text-[11.5px] font-semibold text-black bg-white rounded-md px-[10px] py-1 whitespace-nowrap">
+              {garageLabel}
+            </span>
+          )}
+          {(elsewhere || out) && (
+            <span className="text-[12px] font-medium text-white/50 whitespace-nowrap">
+              {out ? t("vehicleNotInGarage") : v.location}
+            </span>
+          )}
+          {impounded && (
+            <span className="text-[11.5px] font-semibold text-white border border-white/[0.35] rounded-md px-[10px] py-[3px] whitespace-nowrap bg-white/[0.06]">
+              {t("impound")}
+            </span>
+          )}
+          <motion.span
+            className="text-[11px] text-white/45 inline-block"
+            animate={{ rotate: expanded ? 180 : 0 }}
+            transition={{ duration: 0.18 }}
+          >
+            ▼
+          </motion.span>
+        </div>
+      </div>
+
+      {/* Expanded */}
+      <AnimatePresence initial={false}>
+        {expanded && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="overflow-hidden"
+          >
+            <div className="px-5 pt-1 pb-[18px] flex flex-col gap-[14px]">
+              <div className="grid grid-cols-3 gap-[14px] px-4 py-[14px] bg-white/[0.03] border border-white/[0.07] rounded-[10px]">
+                <StatBar label={t("fuel")} value={v.fuel} />
+                <StatBar label={t("engine")} value={v.engine} />
+                <StatBar label={t("body")} value={v.body} />
+              </div>
+
+              {impounded && (
+                <div className="flex flex-col gap-2 px-4 py-3 bg-white/[0.03] border border-white/[0.07] rounded-[10px] text-[12.5px]">
+                  <div className="flex justify-between items-center">
+                    <span className="text-white/55">
+                      {imp.reason || t("impoundNoReason")}
+                    </span>
+                    {imp.fee > 0 && <span className="font-mono font-semibold">{fmt.money(imp.fee)}</span>}
+                  </div>
+                  {imp.by && (
+                    <div className="flex justify-between items-center text-white/45">
+                      <span>{t("impoundedBy")}</span>
+                      <span>{imp.by}</span>
+                    </div>
+                  )}
+                  {impounded && (imp.availableAt || 0) > now && (
+                    <div className="flex justify-between items-center text-white/45">
+                      <span>{t("impoundAvailable")}</span>
+                      <span className="font-mono">{fmt.dateTime(imp.availableAt)}</span>
+                    </div>
+                  )}
+                  {impoundLocked && !imp.retrievable && (
+                    <div className="text-white/45">{t("impoundCollectionContact", imp.by || t("impound"))}</div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex gap-2">
+                {primaryLabel && (
+                  <PrimaryButton small onClick={primaryAction}>
+                    {primaryLabel}
+                  </PrimaryButton>
+                )}
+                {out && <OutlineButton onClick={onTrack}>{t("track") !== "track" ? t("track") : "Track"}</OutlineButton>}
+                <div className="flex-1" />
+                {canTransfer && !elsewhere && (
+                  <OutlineButton muted onClick={onTransfer}>
+                    {t("vehicleTransfer")}…
+                  </OutlineButton>
+                )}
+                {impounded && isImpoundWhitelisted && (
+                  <OutlineButton muted onClick={onReturnToOwner}>
+                    {t("vehicleReturnToOwnersGarage")}
+                  </OutlineButton>
+                )}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+function TransferModal({ vehicle, onClose, onDone, t, fmt, transfers }) {
+  const [tab, setTab] = useState("garage")
+  const [options, setOptions] = useState(null)
+  const [target, setTarget] = useState("")
+  const [busy, setBusy] = useState(false)
+
+  const bothEnabled = transfers?.betweenGarages && transfers?.betweenPlayers
+
+  React.useEffect(() => {
+    if (!vehicle) {
+      setOptions(null)
+      setTarget("")
+      setTab(transfers?.betweenGarages ? "garage" : "player")
+      return
+    }
+    fetchNui("nex:getTransferOptions", { plate: vehicle.plate }, mockTransferOptions).then(setOptions)
+  }, [vehicle])
+
+  const confirm = async () => {
+    if (!target || busy) return
+    setBusy(true)
+    const cb = tab === "garage" ? "nex:transferGarage" : "nex:transferPlayer"
+    const body =
+      tab === "garage" ? { plate: vehicle.plate, toGarageId: target } : { plate: vehicle.plate, targetId: Number(target) }
+    const resp = await fetchNui(cb, body, { ok: true, notice: t("vehicleTransferSuccessGeneral") })
+    setBusy(false)
+    if (resp.ok) onDone(vehicle.plate, resp.notice)
+    else if (resp.notice) onDone(null, resp.notice)
+  }
+
+  const garages = (options?.garages || []).filter((g) => !g.current)
+  const players = options?.players || []
+
+  return (
+    <Modal
+      open={!!vehicle}
+      onClose={onClose}
+      title={bothEnabled ? t("transferToGarageOrPlayer") : tab === "garage" ? t("transferToGarage") : t("transferToPlayer")}
+      footer={
+        <>
+          <PrimaryButton onClick={confirm} className={!target || busy ? "opacity-40 pointer-events-none" : ""}>
+            {t("vehicleTransfer")}
+            {transfers?.cost > 0 && tab === "garage" ? ` · ${fmt.money(transfers.cost)}` : ""}
+          </PrimaryButton>
+          <OutlineButton muted onClick={onClose}>
+            {t("no")}
+          </OutlineButton>
+        </>
+      }
+    >
+      {vehicle && (
+        <>
+          <div className="flex flex-col gap-[7px]">
+            <span className="text-[12.5px] font-medium text-white/65">{t("vehiclePlate")}</span>
+            <div className="h-[42px] flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[9px] font-mono text-[13px] font-semibold text-white/85">
+              {vehicle.plate}
+            </div>
+          </div>
+
+          {bothEnabled && (
+            <div className="flex gap-1 p-1 bg-white/[0.04] border border-white/[0.08] rounded-[10px]">
+              {["garage", "player"].map((k) => (
+                <div
+                  key={k}
+                  onClick={() => {
+                    setTab(k)
+                    setTarget("")
+                  }}
+                  className={`flex-1 h-8 flex items-center justify-center rounded-[7px] text-[12.5px] font-medium cursor-pointer transition-colors ${
+                    tab === k ? "bg-white text-black font-semibold" : "text-white/60 hover:text-white"
+                  }`}
+                >
+                  {k === "garage" ? t("garage") : t("player")}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {tab === "garage" ? (
+            garages.length ? (
+              <Select value={target} onChange={setTarget}>
+                <option value="">—</option>
+                {garages.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.label}
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <div className="text-[12.5px] text-white/45 text-center py-2">{t("noAvailableGarages")}</div>
+            )
+          ) : players.length ? (
+            <Select value={target} onChange={setTarget}>
+              <option value="">—</option>
+              {players.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name ? `${p.name} (${p.id})` : `ID ${p.id}`}
+                </option>
+              ))}
+            </Select>
+          ) : (
+            <div className="text-[12.5px] text-white/45 text-center py-2">{t("noPlayersOnline")}</div>
+          )}
+        </>
+      )}
+    </Modal>
+  )
+}

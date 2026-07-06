@@ -1,0 +1,41 @@
+--
+-- NEX Garages — auto-runs the install SQL on resource start (Nex.Config.AutoRunSQL).
+-- All statements are idempotent (IF NOT EXISTS) so re-running is safe.
+--
+
+CreateThread(function()
+  if not Nex.Config.AutoRunSQL then return end
+
+  local file = Nex.Config.Framework == "ESX" and "install/run-esx.sql" or "install/run-qb.sql"
+  local sql = LoadResourceFile(GetCurrentResourceName(), file)
+
+  if not sql then
+    print(("^1[nex_garages] Could not load %s — run the SQL manually.^0"):format(file))
+    return
+  end
+
+  -- Strip comments, then run statement by statement
+  sql = sql:gsub("%-%-[^\n]*", "")
+
+  local ran, failed = 0, 0
+  for statement in sql:gmatch("[^;]+") do
+    statement = statement:gsub("^%s+", ""):gsub("%s+$", "")
+    if statement ~= "" then
+      local ok, err = pcall(function()
+        MySQL.query.await(statement)
+      end)
+      if ok then
+        ran = ran + 1
+      else
+        failed = failed + 1
+        debugPrint("setup sql failed:", statement, tostring(err))
+      end
+    end
+  end
+
+  if failed > 0 then
+    print(("^3[nex_garages] SQL setup: %d statements ok, %d failed (may already exist — enable Nex.Config.Debug for details)^0"):format(ran, failed))
+  else
+    print(("^2[nex_garages] SQL setup complete (%d statements)^0"):format(ran))
+  end
+end)

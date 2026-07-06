@@ -1,0 +1,138 @@
+--
+-- NEX Garages — impound: lot views, police impound command, release/return handling.
+--
+
+lib.callback.register("nex_garages:server:get-impound-vehicles", function(src, garageId)
+  local garage = GetGarage(garageId)
+  if not garage or garage.garageType ~= "impound" then
+    return { vehicles = {}, whitelisted = false }
+  end
+
+  local whitelisted = IsImpoundWhitelisted(src, garage)
+  local rows
+
+  if whitelisted then
+    rows = Nex.DB.GetImpoundVehiclesWhitelist(garageId)
+  else
+    local _, identifier, jobName, gangName = Nex.DB.PlayerIdentifiers(src)
+    rows = Nex.DB.GetImpoundVehiclesPublic(garageId, identifier, jobName, gangName)
+  end
+
+  for _, row in ipairs(rows) do
+    row.state = "impounded"
+    row.location = garageId
+  end
+
+  return { vehicles = rows, whitelisted = whitelisted }
+end)
+
+--
+-- Police impound command
+--
+
+RegisterCommand(Nex.Config.Impound.command or "iv", function(source)
+  local src = source
+  if src <= 0 then return end
+
+  local job = Nex.Bridge.Server.GetPlayerJob(src)
+  local lots = {}
+
+  for garageId, garage in pairs(Nex.Garages) do
+    if garage.garageType == "impound" and job and tableContains(garage.job or {}, job.name) then
+      lots[#lots + 1] = garageId
+    end
+  end
+
+  if #lots == 0 then
+    return Nex.Bridge.Server.Notify(src, Locale.commandPermissionsError, "error")
+  end
+
+  table.sort(lots)
+  TriggerClientEvent("nex_garages:client:open-impound-modal", src, lots)
+end, false)
+
+lib.callback.register("nex_garages:server:impound-vehicle", function(src, data)
+  local garage = GetGarage(data.lot)
+  if not garage or garage.garageType ~= "impound" or not IsImpoundWhitelisted(src, garage) then
+    return { ok = false, notice = Locale.commandPermissionsError }
+  end
+
+  local plate = trimPlate(data.plate)
+  local row = Nex.DB.GetVehicleByPlate(plate)
+
+  -- Vehicles that aren't in the database just get despawned by the client
+  if not row then
+    return { ok = true, unowned = true }
+  end
+
+  local playerInfo = Nex.Bridge.Server.GetPlayerInfo(src)
+  local timeHours = math.max(0, tonumber(data.timeHours) or 0)
+
+  local impoundData = {
+    by = playerInfo and playerInfo.name or "Unknown",
+    byIdentifier = Nex.Bridge.Server.GetPlayerIdentifier(src),
+    reason = data.reason ~= "" and data.reason or nil,
+    fee = math.max(0, tonumber(data.fee) or 0),
+    availableAt = timeHours > 0 and (os.time() + timeHours * 3600) or 0,
+    prevGarage = row.garage_id,
+    lot = data.lot
+  }
+
+  local stats = data.stats or {}
+  Nex.DB.ImpoundVehicle(plate, data.retrievable and true or false, json.encode(impoundData), data.lot, {
+    fuel = math.max(0, math.min(100, tonumber(stats.fuel) or 100)),
+    body = math.max(0, math.min(1000, tonumber(stats.body) or 1000)),
+    engine = math.max(0, math.min(1000, tonumber(stats.engine) or 1000)),
+    damage = stats.damage and json.encode(stats.damage) or ""
+  })
+
+  if Nex.Config.Spawning.savePropsOnStore and stats.props and type(stats.props) == "table" then
+    Nex.DB.UpdateProps(plate, json.encode(stats.props))
+  end
+
+  sendWebhook(src, Nex.Webhooks.Impound, "Vehicle Impounded", "danger", {
+    { key = "Plate", value = plate },
+    { key = "Impound", value = data.lot },
+    { key = "Reason", value = impoundData.reason or "-" },
+    { key = "Fee", value = impoundData.fee }
+  })
+
+  return { ok = true }
+end)
+
+-- Police action at an impound lot: send the vehicle back to its owner's garage
+lib.callback.register("nex_garages:server:impound-return-to-owner", function(src, plate, garageId)
+  local garage = GetGarage(garageId)
+  if not garage or garage.garageType ~= "impound" or not IsImpoundWhitelisted(src, garage) then
+    return { ok = false, notice = Locale.commandPermissionsError }
+  end
+
+  plate = trimPlate(plate)
+  local row = Nex.DB.GetVehicleByPlate(plate)
+  if not row or row.impound ~= 1 then
+    return { ok = false, notice = Locale.vehicleNotOwnedError }
+  end
+
+  local impoundData = Nex.DB.RowImpoundData(row)
+  local destination = impoundData.prevGarage
+
+  if not destination or not GetGarage(destination) then
+    -- Fall back to the first public garage of a matching type
+    for candidateId, candidate in pairs(Nex.Garages) do
+      if candidate.garageType == "personal" then
+        destination = candidateId
+        break
+      end
+    end
+  end
+
+  Nex.DB.ImpoundReturnToGarage(plate, destination or row.garage_id, true)
+  Nex.Bridge.Server.Notify(src, Locale.vehicleImpoundReturnedToOwnerSuccess, "success")
+
+  sendWebhook(src, Nex.Webhooks.Impound, "Vehicle Returned to Owner", "success", {
+    { key = "Plate", value = plate },
+    { key = "Garage", value = destination or "?" }
+  })
+
+  return { ok = true }
+end)

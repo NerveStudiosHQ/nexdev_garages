@@ -1,0 +1,371 @@
+--
+-- NEX Garages — server bridge
+-- Every framework / third-party touchpoint on the server, organised as
+-- handler tables: add a new integration by adding an entry, not an elseif.
+--
+
+local Integrations = Nex.Config.Integrations
+
+--
+-- Core
+--
+
+---@param src integer
+---@param msg string
+---@param type "success" | "warning" | "error"
+function Nex.Bridge.Server.Notify(src, msg, type)
+  TriggerClientEvent("nex_garages:client:notify", src, msg, type, 5000)
+end
+
+---@param src integer
+---@return boolean
+function Nex.Bridge.Server.IsAdmin(src)
+  return IsPlayerAceAllowed(tostring(src), "command") or false
+end
+
+--
+-- Society funds
+--
+
+local societyPayers = {
+  detect = { "Renewed-Banking", "okokBanking", "fd_banking" },
+
+  ["Renewed-Banking"] = function(jobName, money) exports["Renewed-Banking"]:addAccountMoney(jobName, money) end,
+  ["okokBanking"] = function(jobName, money) exports["okokBanking"]:AddMoney(jobName, money) end,
+  ["fd_banking"] = function(jobName, money) exports.fd_banking:AddMoney(jobName, money) end,
+  ["qb-banking"] = function(jobName, money) exports["qb-banking"]:AddMoney(jobName, money) end,
+  ["qb-management"] = function(jobName, money) exports["qb-management"]:AddMoney(jobName, money) end,
+  ["esx_addonaccount"] = function(jobName, money)
+    TriggerEvent("esx_society:getSociety", jobName, function(society)
+      TriggerEvent("esx_addonaccount:getSharedAccount", society.account, function(account)
+        account.addMoney(money)
+      end)
+    end)
+  end,
+}
+
+function Nex.Bridge.Server.PayIntoSocietyFund(jobName, money)
+  local setting = Integrations.banking
+
+  if setting ~= "auto" then
+    local pay = societyPayers[setting]
+    if pay then pay(jobName, money) end
+    return
+  end
+
+  for _, name in ipairs(societyPayers.detect) do
+    if GetResourceState(name) == "started" then
+      return societyPayers[name](jobName, money)
+    end
+  end
+
+  if Nex.Config.Framework == "ESX" then
+    return societyPayers["esx_addonaccount"](jobName, money)
+  end
+
+  -- QB fallback: banking v2+ or legacy management
+  local qbBankingVersion = GetResourceState("qb-banking") == "started"
+    and tonumber(string.sub(GetResourceMetadata("qb-banking", "version", 0) or "0", 1, 3)) or 0
+
+  if qbBankingVersion >= 2 then
+    societyPayers["qb-banking"](jobName, money)
+  else
+    societyPayers["qb-management"](jobName, money)
+  end
+end
+
+--
+-- Player
+--
+
+local playerGetters = {
+  QBCore = function(src) return QBCore.Functions.GetPlayer(src) end,
+  Qbox = function(src) return exports.qbx_core:GetPlayer(src) end,
+  ESX = function(src) return ESX.GetPlayerFromId(src) end,
+}
+
+---@param src integer
+function Nex.Bridge.Server.GetPlayer(src)
+  local getter = playerGetters[Nex.Config.Framework]
+  return getter and getter(src) or nil
+end
+
+---@param src integer
+---@return { name: string } | false
+function Nex.Bridge.Server.GetPlayerInfo(src)
+  local player = Nex.Bridge.Server.GetPlayer(src)
+  if not player then return false end
+
+  if Nex.Config.Framework == "ESX" then
+    return { name = player.getName() }
+  end
+
+  local info = player.PlayerData.charinfo
+  return { name = info.firstname .. " " .. info.lastname }
+end
+
+---@param src integer
+---@return {name:string,label:string,grade:number} | false
+function Nex.Bridge.Server.GetPlayerJob(src)
+  local player = Nex.Bridge.Server.GetPlayer(src)
+  if not player then return false end
+
+  if Nex.Config.Framework == "ESX" then
+    return {
+      name = player.job.name,
+      label = player.job.label,
+      grade = player.job.grade
+    }
+  end
+
+  if not player.PlayerData then return false end
+
+  local job = player.PlayerData.job
+  return {
+    name = job.name,
+    label = job.label,
+    grade = job.grade and job.grade.level or 0,
+  }
+end
+
+---@param src integer
+---@return {name:string,label:string,grade:number} | false | table
+function Nex.Bridge.Server.GetPlayerGang(src)
+  if Integrations.gangs == "rcore_gangs" or (Integrations.gangs == "auto" and GetResourceState("rcore_gangs") == "started") then
+    local gang = exports.rcore_gangs:GetPlayerGang(src)
+    if not gang then return {} end
+    return { name = gang.name, label = gang.name, grade = 0 } -- rcore grades are strings only
+  end
+
+  if Nex.Config.Framework == "QBCore" or Nex.Config.Framework == "Qbox" then
+    local player = Nex.Bridge.Server.GetPlayer(src)
+    if not player then return false end
+
+    local gang = player.PlayerData.gang
+    return {
+      name = gang.name,
+      label = gang.label,
+      grade = gang.grade.level
+    }
+  end
+
+  -- ESX has no native gangs: enable Nex.Config.GangGarages.customESXIntegration
+  -- and wire your gang system here (and in bridge/client.lua).
+  error("[nex_garages] ESX does not natively support gangs.")
+end
+
+---@param src integer
+function Nex.Bridge.Server.GetPlayerIdentifier(src)
+  local player = Nex.Bridge.Server.GetPlayer(src)
+  if not player then return false end
+
+  if Nex.Config.Framework == "ESX" then
+    return player.getIdentifier()
+  end
+
+  return player.PlayerData.citizenid
+end
+
+---@param identifier string
+function Nex.Bridge.Server.GetSrcFromIdentifier(identifier)
+  if Nex.Config.Framework == "ESX" then
+    local xPlayer = ESX.GetPlayerFromIdentifier(identifier)
+    return xPlayer and xPlayer.source or false
+  end
+
+  local player
+  if Nex.Config.Framework == "QBCore" then
+    player = QBCore.Functions.GetPlayerByCitizenId(identifier)
+  else
+    player = exports.qbx_core:GetPlayerByCitizenId(identifier)
+  end
+
+  return player and player.PlayerData.source or false
+end
+
+---@param src integer
+---@param type "cash" | "bank" | "money"
+function Nex.Bridge.Server.GetPlayerBalance(src, type)
+  local player = Nex.Bridge.Server.GetPlayer(src)
+  if not player then return 0 end
+
+  if Nex.Config.Framework == "ESX" then
+    if type == "cash" then type = "money" end
+    for _, account in pairs(player.getAccounts()) do
+      if account.name == type then return account.money end
+    end
+    return 0
+  end
+
+  return player.PlayerData.money[type] or 0
+end
+
+---@param src integer
+---@param amount number
+---@param account "cash" | "bank" | "money"
+---@return boolean success
+function Nex.Bridge.Server.PlayerRemoveMoney(src, amount, account)
+  account = account or "bank"
+
+  if Nex.Bridge.Server.GetPlayerBalance(src, account) < amount then
+    Nex.Bridge.Server.Notify(src, Locale.notEnoughMoneyError, "error")
+    return false
+  end
+
+  local player = Nex.Bridge.Server.GetPlayer(src)
+  if not player then return false end
+
+  if Nex.Config.Framework == "ESX" then
+    if account == "cash" then account = "money" end
+    player.removeAccountMoney(account, round(amount, 0))
+  else
+    player.Functions.RemoveMoney(account, round(amount, 0))
+  end
+
+  return true
+end
+
+---@param src integer
+---@param amount number
+---@param account? "cash" | "bank" | "money"
+function Nex.Bridge.Server.PlayerAddMoney(src, amount, account)
+  if not amount or amount <= 0 then return end
+
+  local player = Nex.Bridge.Server.GetPlayer(src)
+  if not player then return end
+
+  account = account or "bank"
+
+  if Nex.Config.Framework == "ESX" then
+    if account == "cash" then account = "money" end
+    player.addAccountMoney(account, round(amount, 0))
+  else
+    player.Functions.AddMoney(account, round(amount, 0))
+  end
+end
+
+---@return {id:number,identifier:string,name:string}[] players
+function Nex.Bridge.Server.GetPlayers()
+  local players = {}
+
+  for _, playerId in ipairs(GetPlayers()) do
+    local id = tonumber(playerId, 10)
+    local info = Nex.Bridge.Server.GetPlayerInfo(id)
+    players[#players + 1] = {
+      id = id,
+      identifier = Nex.Bridge.Server.GetPlayerIdentifier(id),
+      name = info and info.name or nil
+    }
+  end
+
+  return players
+end
+
+---@return table | false jobs
+function Nex.Bridge.Server.GetJobs()
+  if Nex.Config.Framework == "QBCore" then
+    return QBCore.Shared.Jobs
+  elseif Nex.Config.Framework == "Qbox" then
+    return exports.qbx_core:GetJobs()
+  elseif Nex.Config.Framework == "ESX" then
+    return ESX.GetJobs()
+  end
+
+  return false
+end
+
+---@return table | false gangs
+function Nex.Bridge.Server.GetGangs()
+  if Integrations.gangs == "rcore_gangs" or (Integrations.gangs == "auto" and GetResourceState("rcore_gangs") == "started") then
+    return MySQL.query.await("SELECT name FROM gangs") or {}
+  end
+
+  if Nex.Config.Framework == "QBCore" then
+    return QBCore.Shared.Gangs
+  elseif Nex.Config.Framework == "Qbox" then
+    return exports.qbx_core:GetGangs()
+  end
+
+  error("[nex_garages] ESX does not natively support gangs.")
+end
+
+--
+-- Vehicles
+--
+
+---@param vehicle integer
+---@return string | false plate
+function Nex.Bridge.Server.GetPlate(vehicle)
+  local plate = GetVehicleNumberPlateText(vehicle)
+  if not plate or plate == "" then return false end
+
+  if GetResourceState("brazzers-fakeplates") == "started" then
+    local originalPlate = MySQL.scalar.await(
+      ("SELECT plate FROM %s WHERE fakeplate = ?"):format(Nex.Bridge.VehiclesTable), { plate }
+    )
+    if originalPlate then plate = originalPlate end
+  end
+
+  return trimPlate(plate)
+end
+
+---@param vehicle table DB row
+---@return string | number | false model
+function Nex.Bridge.Server.GetModelColumn(vehicle)
+  if not vehicle then return false end
+
+  if Nex.Config.Framework == "ESX" then
+    local props = vehicle.vehicle
+    if type(props) == "string" then props = json.decode(props) end
+    return type(props) == "table" and props.model or false
+  end
+
+  return vehicle.vehicle or tonumber(vehicle.hash) or false
+end
+
+--
+-- ti_fuel persistence
+--
+
+local tiFuelColumnEnsured = false
+local function ensureTiFuelColumn()
+  if tiFuelColumnEnsured then return end
+  MySQL.query.await(
+    ("ALTER TABLE %s ADD COLUMN IF NOT EXISTS `ti_fuel_type` VARCHAR(100) DEFAULT '';"):format(Nex.Bridge.VehiclesTable)
+  )
+  tiFuelColumnEnsured = true
+end
+
+RegisterNetEvent("nex_garages:server:save-ti-fuel-type", function(plate, fuelType)
+  ensureTiFuelColumn()
+  MySQL.update.await(
+    ("UPDATE %s SET ti_fuel_type = ? WHERE plate = ?"):format(Nex.Bridge.VehiclesTable),
+    { fuelType, plate }
+  )
+end)
+
+lib.callback.register("nex_garages:server:get-ti-fuel-type", function(_, plate)
+  ensureTiFuelColumn()
+  return MySQL.scalar.await(
+    ("SELECT ti_fuel_type FROM %s WHERE plate = ?"):format(Nex.Bridge.VehiclesTable),
+    { plate }
+  ) or false
+end)
+
+--
+-- brazzers-fakeplates lookups
+--
+
+if GetResourceState("brazzers-fakeplates") == "started" then
+  lib.callback.register("nex_garages:server:brazzers-get-plate-from-fakeplate", function(_, fakeplate)
+    return MySQL.scalar.await(
+      ("SELECT plate FROM %s WHERE fakeplate = ?"):format(Nex.Bridge.VehiclesTable), { fakeplate }
+    ) or false
+  end)
+
+  lib.callback.register("nex_garages:server:brazzers-get-fakeplate-from-plate", function(_, plate)
+    return MySQL.scalar.await(
+      ("SELECT fakeplate FROM %s WHERE plate = ?"):format(Nex.Bridge.VehiclesTable), { plate }
+    ) or false
+  end)
+end
