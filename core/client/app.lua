@@ -64,11 +64,25 @@ local function getModelImageName(model)
   return false
 end
 
+-- Remote thumbnail URL from Nex.Config.VehicleImages (Fivemanage / any CDN)
+---@param imageName string|false
+---@return string|false
+local function getVehicleImageUrl(imageName)
+  local images = Nex.Config.VehicleImages
+  if not imageName or not images then return false end
+
+  if images.overrides and images.overrides[imageName] then
+    return images.overrides[imageName]
+  end
+
+  if images.url then return images.url:format(imageName) end
+  return false
+end
+
 -- Rows arrive from the server with { row..., state, location } precomputed
 ---@param rows table[]
 ---@return table[]
 function MapVehiclesForUi(rows)
-  local resourceName = GetCurrentResourceName()
   local vehicles = {}
 
   for _, row in ipairs(rows) do
@@ -104,7 +118,7 @@ function MapVehiclesForUi(rows)
       impound = impound,
       financed = (tonumber(row.balance) or 0) > 0,
       canTransfer = row.job_vehicle ~= 1 and row.gang_vehicle ~= 1,
-      image = imageName and ("https://cfx-nui-" .. resourceName .. "/vehicle_images/" .. imageName .. ".png") or false
+      image = getVehicleImageUrl(imageName)
     }
   end
 

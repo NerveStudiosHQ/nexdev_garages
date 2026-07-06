@@ -39,7 +39,7 @@ Single source of truth between `core/client/app.lua` and the React app.
   location: string,              // garage label or impound name
   impound: false | { by, reason, fee, retrievable, availableAt (unix ms | 0), canRelease },
   canTransfer: boolean,
-  image: string | false          // nui://vehicle_images/<model>.png if exists
+  image: string | false          // remote URL from Config.VehicleImages (false -> monogram placeholder)
 }
 ```
 

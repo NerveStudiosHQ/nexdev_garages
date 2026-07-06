@@ -9,7 +9,14 @@ version "1.0.0"
 
 shared_scripts {
   "@ox_lib/init.lua",
-  "config/main.lua",
+  "config/main.lua", -- must load first: creates Nex.Config
+  "config/integrations.lua",
+  "config/controls.lua",
+  "config/vehicles.lua",
+  "config/vehicle-images.lua",
+  "config/impound.lua",
+  "config/private-garages.lua",
+  "config/commands.lua",
   "config/garages.lua",
   "core/shared.lua",
   "bridge/init.lua",
@@ -39,7 +46,6 @@ ui_page "web/dist/index.html"
 files {
   "web/dist/index.html",
   "web/dist/**/*",
-  "vehicle_images/*",
   "install/*.sql",
   "locales/*.json",
 }
