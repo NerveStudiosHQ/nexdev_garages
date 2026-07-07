@@ -8,11 +8,14 @@ CreateThread(function()
 
   local file = Nex.Config.Framework == "ESX" and "install/schema-esx.sql" or "install/schema-qb.sql"
   local sql = LoadResourceFile(GetCurrentResourceName(), file)
+  local featuresSql = LoadResourceFile(GetCurrentResourceName(), "install/schema-features.sql") or ""
 
   if not sql then
     print(("^1[nex_garages] Could not load %s — run the SQL manually.^0"):format(file))
     return
   end
+
+  sql = sql .. "\n" .. featuresSql
 
   -- Strip comments, then run statement by statement
   sql = sql:gsub("%-%-[^\n]*", "")

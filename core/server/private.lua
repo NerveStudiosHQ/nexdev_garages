@@ -62,6 +62,10 @@ lib.callback.register("nex_garages:server:priv-garage-save", function(src, data)
   local name = tostring(data.name or ""):sub(1, 100)
   if name == "" then return { ok = false } end
 
+  if Nex.ContainsBlacklistedWord(name) then
+    return { ok = false, notice = Locale.blacklistedWordError }
+  end
+
   if garageNameTaken(name, data.id) then
     return { ok = false, notice = Locale.garageNameExistsError }
   end

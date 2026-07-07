@@ -5,27 +5,50 @@
 local INTERIOR_BUCKET_BASE = 20000
 local playersInside = {} -- src -> previous bucket
 
+---@param garage table
+---@param identifier string
+---@param jobName string
+---@param gangName string
+---@param grade number
+---@return table[]
+local function getInteriorVehicleRows(garage, identifier, jobName, gangName, grade)
+  local rows = {}
+
+  if garage.garageType == "job" then
+    rows = Nex.DB.GetJobVehicles(jobName, grade)
+    if garage.vehiclesType == "owned" then
+      for _, row in ipairs(Nex.DB.GetPlayerVehicles(identifier)) do
+        rows[#rows + 1] = row
+      end
+    end
+  elseif garage.garageType == "gang" then
+    rows = Nex.DB.GetGangVehicles(gangName, grade)
+    if garage.vehiclesType == "personal" then
+      for _, row in ipairs(Nex.DB.GetPlayerVehicles(identifier)) do
+        rows[#rows + 1] = row
+      end
+    end
+  else
+    rows = Nex.DB.GetPlayerVehicles(identifier)
+  end
+
+  return rows
+end
+
 lib.callback.register("nex_garages:server:enter-interior", function(src, garageId)
   local allowed, garage = IsGarageAccessibleToPlayer(src, garageId)
   if not allowed or not garage then return { ok = false } end
   if garage.garageType == "impound" then return { ok = false } end
 
-  -- Vehicles physically parked in this garage
   local _, identifier, jobName, gangName = Nex.DB.PlayerIdentifiers(src)
-  local rows
+  local job = Nex.Bridge.Server.GetPlayerJob(src)
+  local grade = job and job.grade or 0
+  local rows = getInteriorVehicleRows(garage, identifier, jobName, gangName, grade)
 
-  if garage.garageType == "job" then
-    local job = Nex.Bridge.Server.GetPlayerJob(src)
-    rows = Nex.DB.GetJobVehicles(jobName, job and job.grade or 0)
-  elseif garage.garageType == "gang" then
-    rows = Nex.DB.GetGangVehicles(gangName, 99)
-  else
-    rows = Nex.DB.GetPlayerVehicles(identifier)
-  end
-
+  local uniqueLocations = garage.uniqueLocations ~= false
   local parked = {}
   for _, row in ipairs(rows) do
-    if row.garage_id == garageId and row.in_garage == 1 and row.impound ~= 1 then
+    if Nex.DB.IsVehicleParkedAtGarage(row, garageId, uniqueLocations) then
       parked[#parked + 1] = row
     end
   end

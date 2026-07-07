@@ -69,6 +69,113 @@ function round(num, decimals)
   return math.floor(num * mult + 0.5) / mult
 end
 
+-- Fuel: normalize to 0-100 for UI / DB
+---@param value number|string|nil
+---@return integer
+function NormalizeFuelPercent(value)
+  local num = tonumber(value)
+  if not num then return 100 end
+  if num > 0 and num <= 1 then return math.max(0, math.min(100, round(num * 100))) end
+  return math.max(0, math.min(100, round(num)))
+end
+
+-- Health: GTA uses 0-1000; some frameworks store 0-100 in DB columns
+---@param value number|string|nil
+---@return integer
+function NormalizeHealthPercent(value)
+  local num = tonumber(value)
+  if not num then return 100 end
+  if num <= 100 then return math.max(0, math.min(100, round(num))) end
+  return math.max(0, math.min(100, round(num / 10)))
+end
+
+-- Convert DB / percent values to GTA engine/body health (0-1000)
+---@param value number|string|nil
+---@return number
+function HealthToGameValue(value)
+  local num = tonumber(value)
+  if not num then return 1000.0 end
+  if num <= 100 then return math.max(0.0, math.min(1000.0, num * 10.0)) end
+  return math.max(0.0, math.min(1000.0, num))
+end
+
+--
+-- Word filter (config/word-filter.lua)
+--
+
+local WORD_FILTER_LEET = {
+  ["0"] = "o",
+  ["1"] = "i",
+  ["!"] = "i",
+  ["|"] = "i",
+  ["3"] = "e",
+  ["4"] = "a",
+  ["@"] = "a",
+  ["5"] = "s",
+  ["$"] = "s",
+  ["7"] = "t",
+  ["+"] = "t",
+}
+
+---@param text string|nil
+---@return string
+function Nex.NormalizeTextForWordFilter(text)
+  local s = tostring(text or ""):lower()
+
+  for from, to in pairs(WORD_FILTER_LEET) do
+    s = s:gsub(from, to)
+  end
+
+  s = s:gsub("%s+", ""):gsub("[^%w]", "")
+  s = s:gsub("(.)%1+", "%1")
+
+  return s
+end
+
+---@param text string|nil
+---@return boolean
+function Nex.ContainsBlacklistedWord(text)
+  local cfg = Nex.Config.WordFilter
+  if not cfg or cfg.enabled == false then return false end
+  if text == nil then return false end
+
+  local raw = tostring(text)
+  if raw == "" then return false end
+
+  local lower = raw:lower()
+  local compact = Nex.NormalizeTextForWordFilter(raw)
+
+  for _, word in ipairs(cfg.words or {}) do
+    local blocked = tostring(word)
+    if blocked ~= "" then
+      local blockedLower = blocked:lower()
+      if lower:find(blockedLower, 1, true) then return true end
+
+      local blockedCompact = Nex.NormalizeTextForWordFilter(blocked)
+      if blockedCompact ~= "" and compact:find(blockedCompact, 1, true) then return true end
+    end
+  end
+
+  return false
+end
+
+---@param text string|nil
+---@return string|nil notice when blocked
+function Nex.GetBlacklistedTextNotice(text)
+  if Nex.ContainsBlacklistedWord(text) then
+    return Locale.blacklistedWordError
+  end
+end
+
+---@param text string|nil
+---@return boolean ok
+---@return string|nil notice
+function Nex.ValidateTextInput(text)
+  local notice = Nex.GetBlacklistedTextNotice(text)
+  if notice then return false, notice end
+  return true
+end
+
 -- Accepts a spawn name or a hash (number / numeric string) and returns the model hash
 ---@param model string|number
 ---@return number
@@ -97,6 +204,37 @@ function tableContains(tbl, value)
   return false
 end
 
+--
+-- Vehicle image lookup (config/vehicle-images.lua + config/vehicles.lua)
+--
+
+---@param value any
+---@return boolean
+function Nex.IsVehicleImageUrl(value)
+  return type(value) == "string" and value:find("^https?://", 1) ~= nil
+end
+
+---@param tbl table|nil
+---@param key string|number|nil
+---@return string|nil
+function Nex.LookupConfigTableEntry(tbl, key)
+  if type(tbl) ~= "table" or key == nil then return nil end
+
+  local raw = tostring(key)
+  local lower = raw:lower()
+
+  local direct = tbl[raw] or tbl[lower] or tbl[key]
+  if Nex.IsVehicleImageUrl(direct) then return direct end
+
+  for entryKey, entryValue in pairs(tbl) do
+    if type(entryKey) == "string" and entryKey:lower() == lower and Nex.IsVehicleImageUrl(entryValue) then
+      return entryValue
+    end
+  end
+
+  return nil
+end
+
 ---@param tbl table
 ---@return integer
 function tableCount(tbl)
@@ -114,6 +252,153 @@ function debugPrint(...)
     args[i] = tostring(args[i])
   end
   print(("^5[nex_garages debug]^0 %s"):format(table.concat(args, " ")))
+end
+
+--
+-- Speed-class helpers (fInitialDriveMaxFlatVel tiers from config/vehicles.lua)
+--
+
+---@return table
+function GetVehicleClassConfig()
+  return Nex.Config.VehicleClasses or {}
+end
+
+---@param model? string|number
+---@param maxFlatVel? number
+---@return string|nil classId
+function ResolveVehicleSpeedClass(model, maxFlatVel)
+  local cfg = GetVehicleClassConfig()
+  if not cfg.enabled then return nil end
+
+  if model then
+    local name = type(model) == "string" and model:lower() or nil
+    if name and cfg.overrides and cfg.overrides[name] then
+      return cfg.overrides[name]
+    end
+  end
+
+  if type(maxFlatVel) ~= "number" then
+    return cfg.fallbackClass
+  end
+
+  for _, tier in ipairs(cfg.tiers or {}) do
+    local minVal = tonumber(tier.min) or 0
+    local maxVal = tonumber(tier.max) or 99999
+    if maxFlatVel >= minVal and maxFlatVel <= maxVal then
+      return tier.id
+    end
+  end
+
+  return cfg.fallbackClass
+end
+
+---@param garage table|nil
+---@return boolean
+function GarageUsesVehicleClasses(garage)
+  local cfg = GetVehicleClassConfig()
+  if not cfg.enabled or not garage then return false end
+  if garage.type and garage.type ~= "car" then return false end
+  return type(garage.vehicleClasses) == "table" and #garage.vehicleClasses > 0
+end
+
+---@param garage table|nil
+---@param classId string|nil
+---@return boolean
+function GarageAllowsVehicleClass(garage, classId)
+  if not GarageUsesVehicleClasses(garage) then return true end
+  if not classId then return false end
+  return tableContains(garage.vehicleClasses, classId)
+end
+
+---@param classId string|nil
+---@return string
+function VehicleClassLabel(classId)
+  if not classId then return "?" end
+  for _, tier in ipairs(GetVehicleClassConfig().tiers or {}) do
+    if tier.id == classId then return tier.label or tier.id end
+  end
+  return classId
+end
+
+---@param classes? table
+---@return table
+function NormalizeVehicleClassList(classes)
+  if type(classes) ~= "table" then return {} end
+
+  local valid = {}
+  for _, tier in ipairs(GetVehicleClassConfig().tiers or {}) do
+    valid[tier.id] = true
+  end
+
+  local out, seen = {}, {}
+  for _, classId in ipairs(classes) do
+    local id = type(classId) == "table" and classId.id or classId
+    if type(id) == "string" and id ~= "" and valid[id] and not seen[id] then
+      seen[id] = true
+      out[#out + 1] = id
+    end
+  end
+
+  return out
+end
+
+---@param garage table|nil
+---@param section? table
+---@return table|nil
+function ResolveGarageVehicleClasses(garage, section)
+  local cfg = GetVehicleClassConfig()
+  if not cfg.enabled then return nil end
+
+  garage = garage or {}
+
+  if garage.vehicleClasses ~= nil then
+    local explicit = NormalizeVehicleClassList(garage.vehicleClasses)
+    if #explicit > 0 then return explicit end
+  end
+
+  if section and section.vehicleClasses ~= nil then
+    local sectionClasses = NormalizeVehicleClassList(section.vehicleClasses)
+    if #sectionClasses > 0 then return sectionClasses end
+  end
+
+  if cfg.defaultGarageClasses ~= nil then
+    local defaults = NormalizeVehicleClassList(cfg.defaultGarageClasses)
+    if #defaults > 0 then return defaults end
+  end
+
+  if cfg.applyToAllCarGarages ~= false then
+    local all = {}
+    for _, tier in ipairs(cfg.tiers or {}) do
+      all[#all + 1] = tier.id
+    end
+    if #all > 0 then return all end
+  end
+
+  return nil
+end
+
+---@param garage table|nil
+---@param garageType? string
+---@return table|nil
+function ResolveGarageVehicleClassesByType(garage, garageType)
+  local section = Nex.Config.PublicGarages
+  if garageType == "job" then
+    section = Nex.Config.JobGarages
+  elseif garageType == "gang" then
+    section = Nex.Config.GangGarages
+  elseif garageType == "impound" then
+    section = Nex.Config.Impound
+  elseif garageType == "private" then
+    section = Nex.Config.PrivateGarages
+  end
+
+  return ResolveGarageVehicleClasses(garage, section)
+end
+
+---@param garage table|nil
+---@return table|nil
+function NormalizeGarageVehicleClasses(garage)
+  return ResolveGarageVehicleClasses(garage, nil)
 end
 
 --

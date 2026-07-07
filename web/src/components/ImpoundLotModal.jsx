@@ -3,7 +3,7 @@ import { fetchNui } from "../lib/nui"
 import { makeFormatters, makeT } from "../lib/format"
 import { Modal, PrimaryButton, OutlineButton, Field, TextInput, Select, Checkbox } from "./ui"
 
-/** Police `iv` command flow: choose lot, reason, availability time, fee, retrievable. */
+/** Police impound command flow: choose lot, reason, availability time, fee, retrievable. */
 export default function ImpoundLotModal({ open, data, onClose, flash }) {
   const t = makeT(data?.locale)
   const fmt = makeFormatters(data?.format)

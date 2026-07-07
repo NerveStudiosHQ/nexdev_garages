@@ -5,6 +5,10 @@
 
 Nex.Garages = {} -- garageId -> definition
 
+local function registryVehicleClasses(garage, section)
+  return ResolveGarageVehicleClasses(garage, section)
+end
+
 local function registerConfigGarages()
   local public = Nex.Config.PublicGarages
   for garageId, garage in pairs(public.locations or {}) do
@@ -20,6 +24,9 @@ local function registerConfigGarages()
       markers = garage.markers,
       uniqueBlips = public.uniqueBlips,
       uniqueLocations = public.uniqueLocations,
+      vehicleClasses = registryVehicleClasses(garage, public),
+      maxVehicles = garage.maxVehicles,
+      storeFee = garage.storeFee,
       registered = true
     }
   end
@@ -42,6 +49,9 @@ local function registerConfigGarages()
       markers = garage.markers,
       uniqueBlips = jobs.uniqueBlips,
       uniqueLocations = jobs.uniqueLocations,
+      vehicleClasses = registryVehicleClasses(garage, jobs),
+      maxVehicles = garage.maxVehicles,
+      storeFee = garage.storeFee,
       registered = true
     }
   end
@@ -62,6 +72,9 @@ local function registerConfigGarages()
       markers = garage.markers,
       uniqueBlips = gangs.uniqueBlips,
       uniqueLocations = gangs.uniqueLocations,
+      vehicleClasses = registryVehicleClasses(garage, gangs),
+      maxVehicles = garage.maxVehicles,
+      storeFee = garage.storeFee,
       registered = true
     }
   end
@@ -81,6 +94,7 @@ local function registerConfigGarages()
       markers = garage.markers,
       uniqueBlips = impound.uniqueBlips,
       uniqueLocations = true,
+      vehicleClasses = registryVehicleClasses(garage, impound),
       registered = true
     }
   end
@@ -155,6 +169,7 @@ function GetGarage(garageId)
         hideMarkers = true,
         uniqueBlips = false,
         uniqueLocations = true,
+        vehicleClasses = registryVehicleClasses(priv, Nex.Config.PrivateGarages),
         registered = true,
         privId = priv.id
       }
@@ -226,6 +241,7 @@ lib.callback.register("nex_garages:server:get-available-garage-locations", funct
         type = garage.type,
         garageType = garage.garageType,
         vehiclesType = garage.vehiclesType,
+        vehicleClasses = garage.vehicleClasses,
         hideBlip = garage.hideBlip,
         blip = garage.blip,
         hideMarkers = garage.hideMarkers,
@@ -239,12 +255,14 @@ lib.callback.register("nex_garages:server:get-available-garage-locations", funct
   local identifier = Nex.Bridge.Server.GetPlayerIdentifier(src)
   if identifier then
     for _, priv in ipairs(GetPrivateGaragesForPlayer(identifier)) do
+      local full = GetGarage(priv.name)
       available[priv.name] = {
         coords = vector3(priv.coords.x, priv.coords.y, priv.coords.z),
         spawn = vector4(priv.coords.x, priv.coords.y, priv.coords.z, priv.coords.h),
         distance = priv.distance,
         type = priv.type,
         garageType = "private",
+        vehicleClasses = full and full.vehicleClasses or nil,
         hideBlip = Nex.Config.PrivateGarages.hideBlips,
         blip = Nex.Config.PrivateGarages.blip,
         hideMarkers = true,
@@ -282,6 +300,8 @@ local function addExternalGarage(garageId, data)
     registered = false -- see Nex.Config.Transfers.blockUnregisteredGarages
   }
 
+  Nex.Garages[garageId].vehicleClasses = registryVehicleClasses(data, nil)
+
   TriggerClientEvent("nex_garages:client:update-blips-text-uis", -1)
   return true
 end
@@ -314,8 +334,16 @@ end)
 -- Init
 --
 
+function ReloadGarageRegistry()
+  Nex.Garages = {}
+  registerConfigGarages()
+  RegisterCustomGarages()
+end
+
 CreateThread(function()
   registerConfigGarages()
   Wait(1000) -- let core/server/setup.lua create tables first on fresh installs
   LoadPrivateGarages()
+  LoadCustomGarages()
+  RegisterCustomGarages()
 end)

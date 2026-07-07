@@ -9,6 +9,7 @@ Nex.Webhooks = {
   VehicleGarageTransfer = "",
   Impound = "",
   PrivateGarages = "",
+  CustomGarages = "",
 }
 
 --[[

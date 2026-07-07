@@ -3,11 +3,12 @@
 ]]
 
 Nex.Config.Commands = {
-  changePlate = "vplate",              -- admin: change a vehicle's plate
-  deleteVehicle = "dvdb",              -- admin: delete closest vehicle from the DB
-  returnVehicle = "vreturn",           -- admin: force a vehicle back into its garage
+  changePlate = "aplate",              -- admin: change a vehicle's plate
+  deleteVehicle = "dbdv",              -- admin: delete closest vehicle from the DB
+  returnVehicle = "returnvehicle",           -- admin: force a vehicle back into its garage
   setJobVehicle = "setjobvehicle",     -- admin: convert current vehicle to a job vehicle
-  removeJobVehicle = "removejobvehicle",
-  setGangVehicle = "setgangvehicle",
-  removeGangVehicle = "removegangvehicle",
+  removeJobVehicle = "deletejobvehicle",
+  setGangVehicle = "addgangvehicle",
+  removeGangVehicle = "deletegangvehicle",
+  manageGarages = "garagesadmin",      -- admin: create/edit/delete public garages in-game
 }

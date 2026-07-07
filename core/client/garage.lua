@@ -2,11 +2,65 @@
 -- NEX Garages — garage core: storing, taking out, tracking, job spawner.
 --
 
+local storingVehicle = false
+
+local function awaitScreenFadeOut(duration)
+  DoScreenFadeOut(duration)
+  local deadline = GetGameTimer() + duration + 2500
+  while not IsScreenFadedOut() and GetGameTimer() < deadline do
+    Wait(10)
+  end
+end
+
+local function screenFadeIn(duration)
+  DoScreenFadeIn(duration)
+end
+
+local function ejectVehicleOccupants(vehicle)
+  for seat = -1, GetVehicleMaxNumberOfPassengers(vehicle) - 1 do
+    local occupant = GetPedInVehicleSeat(vehicle, seat)
+    if occupant and occupant ~= 0 then
+      TaskLeaveVehicle(occupant, vehicle, 4160)
+    end
+  end
+end
+
+---@param vehicle integer
+---@return boolean continue
+local function runStorePresentation(vehicle)
+  local anim = Nex.Config.Spawning.storeAnimation or {}
+  if anim.enabled == false then return true end
+
+  Nex.Bridge.Client.HideTextUI()
+
+  local progressMs = tonumber(anim.progressDuration) or 0
+  if progressMs > 0 then
+    if not DoesEntityExist(vehicle) then return false end
+
+    local ok = lib.progressCircle({
+      duration = progressMs,
+      label = Locale.vehicleStoring or "Parking vehicle...",
+      position = "bottom",
+      useWhileDead = false,
+      canCancel = true,
+      disable = { move = true, car = true, combat = true },
+    })
+    if not ok then return false end
+  end
+
+  if not DoesEntityExist(vehicle) then return false end
+
+  awaitScreenFadeOut(tonumber(anim.fadeDuration) or 500)
+  return true
+end
+
 --
 -- Store vehicle
 --
 
 RegisterNetEvent("nex_garages:client:store-vehicle", function(garageId, _, _)
+  if storingVehicle then return end
+
   if Nex.Bridge.Client.IsPlayerDead() then
     return Nex.Bridge.Client.Notify(Locale.playerIsDead, "error")
   end
@@ -30,6 +84,16 @@ RegisterNetEvent("nex_garages:client:store-vehicle", function(garageId, _, _)
     return Nex.Bridge.Client.Notify(localeFormat(Locale.insertVehicleTypeError, Locale[garage.type] or garage.type), "error")
   end
 
+  if GarageUsesVehicleClasses(garage) then
+    local classId = GetVehicleSpeedClass(vehicle)
+    if not GarageAllowsVehicleClass(garage, classId) then
+      return Nex.Bridge.Client.Notify(
+        localeFormat(Locale.vehicleClassNotAllowedError, VehicleClassLabel(classId)),
+        "error"
+      )
+    end
+  end
+
   local plate = Nex.Bridge.Client.GetPlate(vehicle)
   if not plate then
     return Nex.Bridge.Client.Notify(Locale.vehicleNotOwnedError, "error")
@@ -41,6 +105,16 @@ RegisterNetEvent("nex_garages:client:store-vehicle", function(garageId, _, _)
   local check = lib.callback.await("nex_garages:server:can-store-vehicle", false, plate, garageId, model)
   if not check or not check.ok then
     return Nex.Bridge.Client.Notify(check and check.notice or Locale.vehicleStoreError, "error")
+  end
+
+  if check.storeFee and check.storeFee > 0 then
+    local confirmed = lib.alertDialog({
+      header = Locale.garageStoreFeeTitle or "Parking fee",
+      content = localeFormat(Locale.garageStoreFeeConfirm, check.storeFee),
+      centered = true,
+      cancel = true,
+    })
+    if confirmed ~= "confirm" then return end
   end
 
   local row = check.row
@@ -58,32 +132,55 @@ RegisterNetEvent("nex_garages:client:store-vehicle", function(garageId, _, _)
     return Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
   end
 
-  TriggerEvent("nex_garages:client:InsertVehicle:config", vehicle, row, origin)
+  storingVehicle = true
 
-  local success = lib.callback.await("nex_garages:server:store-vehicle", false, plate, garageId, {
-    props = stats.props,
-    fuel = stats.fuel,
-    engine = stats.engine,
-    body = stats.body,
-    damage = stats.damage
-  })
+  CreateThread(function()
+    local anim = Nex.Config.Spawning.storeAnimation or {}
+    local fadeMs = tonumber(anim.fadeDuration) or 500
+    local useAnimation = anim.enabled ~= false
 
-  if not success then
-    return Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
-  end
+    TriggerEvent("nex_garages:client:InsertVehicle:config", vehicle, row, origin)
 
-  -- Everyone out before the entity disappears
-  for seat = -1, GetVehicleMaxNumberOfPassengers(vehicle) - 1 do
-    local occupant = GetPedInVehicleSeat(vehicle, seat)
-    if occupant and occupant ~= 0 then
-      TaskLeaveVehicle(occupant, vehicle, 4160) -- warp out instantly
+    if useAnimation and not runStorePresentation(vehicle) then
+      storingVehicle = false
+      return
     end
-  end
-  Wait(250)
 
-  Nex.Bridge.Client.VehicleRemoveKeys(plate, vehicle, origin)
-  DeleteVehicleEntity(vehicle)
-  Nex.Bridge.Client.Notify(Locale.vehicleParkedSuccess, "success")
+    if not DoesEntityExist(vehicle) then
+      if useAnimation then screenFadeIn(fadeMs) end
+      storingVehicle = false
+      return Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
+    end
+
+    local success = lib.callback.await("nex_garages:server:store-vehicle", false, plate, garageId, {
+      props = stats.props,
+      fuel = stats.fuel,
+      engine = stats.engine,
+      body = stats.body,
+      damage = stats.damage,
+      mileage = stats.mileage,
+    })
+
+    if not success then
+      if useAnimation then screenFadeIn(fadeMs) end
+      storingVehicle = false
+      return Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
+    end
+
+    ejectVehicleOccupants(vehicle)
+    Wait(useAnimation and 100 or 250)
+
+    Nex.Bridge.Client.VehicleRemoveKeys(plate, vehicle, origin)
+    DeleteVehicleEntity(vehicle)
+
+    if useAnimation then
+      Wait(150)
+      screenFadeIn(fadeMs)
+    end
+
+    storingVehicle = false
+    Nex.Bridge.Client.Notify(Locale.vehicleParkedSuccess, "success")
+  end)
 end)
 
 --
@@ -105,11 +202,24 @@ function TakeOutVehicleFromUi(plate, cb)
   cb({ ok = true })
   CloseNui()
 
+  local anim = Nex.Config.Features and Nex.Config.Features.takeoutAnimation or {}
+  local fadeMs = tonumber(anim.fadeDuration) or 500
+  local useAnim = anim.enabled ~= false
+
+  if useAnim then
+    awaitScreenFadeOut(fadeMs)
+  end
+
   local spawned = SpawnOwnedVehicle(resp.row, CurrentGarage.spawn, resp.origin or "personal")
   if not spawned then
-    -- Roll the takeout back so the vehicle isn't stranded "out" in the DB
+    if useAnim then screenFadeIn(fadeMs) end
     TriggerServerEvent("nex_garages:server:takeout-failed", plate, garageId, resp.charged or 0)
     return Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
+  end
+
+  if useAnim then
+    Wait(150)
+    screenFadeIn(fadeMs)
   end
 
   TriggerEvent("nex_garages:client:TakeOutVehicle:config", spawned, resp.row, resp.origin or "personal")
@@ -119,6 +229,15 @@ end
 -- Track a left-out vehicle
 --
 
+local activeTrackBlip
+
+local function clearTrackBlip()
+  if activeTrackBlip and DoesBlipExist(activeTrackBlip) then
+    RemoveBlip(activeTrackBlip)
+  end
+  activeTrackBlip = nil
+end
+
 ---@param plate string
 function TrackVehicle(plate)
   local coords = lib.callback.await("nex_garages:server:get-vehicle-coords", false, plate)
@@ -127,8 +246,28 @@ function TrackVehicle(plate)
   end
 
   SetNewWaypoint(coords.x, coords.y)
+
+  local cfg = Nex.Config.Features and Nex.Config.Features.trackBlip
+  if cfg and cfg.enabled ~= false then
+    clearTrackBlip()
+    activeTrackBlip = AddBlipForCoord(coords.x + 0.0, coords.y + 0.0, coords.z + 0.0)
+    SetBlipSprite(activeTrackBlip, cfg.sprite or 225)
+    SetBlipColour(activeTrackBlip, cfg.color or 3)
+    SetBlipAsShortRange(activeTrackBlip, false)
+    BeginTextCommandSetBlipName("STRING")
+    AddTextComponentSubstringPlayerName(plate)
+    EndTextCommandSetBlipName(activeTrackBlip)
+
+    SetTimeout((cfg.durationSeconds or 120) * 1000, clearTrackBlip)
+    Nex.Bridge.Client.Notify(Locale.vehicleTrackBlipSet or "Vehicle marked on your map", "success")
+  end
+
   CloseNui()
 end
+
+RegisterNetEvent("nex_garages:client:track-vehicle", function(plate)
+  TrackVehicle(plate)
+end)
 
 --
 -- Job garage spawner

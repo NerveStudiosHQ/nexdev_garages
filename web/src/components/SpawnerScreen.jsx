@@ -1,9 +1,10 @@
 import React, { useState } from "react"
 import { fetchNui } from "../lib/nui"
 import { makeFormatters, makeT, initials } from "../lib/format"
-import { Panel, PrimaryButton, OutlineButton, Modal, Select, Checkbox } from "./ui"
+import { Panel, PrimaryButton, OutlineButton, Modal, Select, Checkbox, EmptyState } from "./ui"
+import { Icon } from "./icons"
 
-export default function SpawnerScreen({ data, onClose, flash, toast }) {
+export default function SpawnerScreen({ data, onClose, flash }) {
   const { garageLabel, garageId, vehicles, locale, format } = data
   const t = makeT(locale)
   const fmt = makeFormatters(format)
@@ -29,15 +30,14 @@ export default function SpawnerScreen({ data, onClose, flash, toast }) {
 
   return (
     <Panel
-      icon="▣"
+      icon={<Icon name="garage" className="w-[18px] h-[18px]" />}
       title={garageLabel || garageId}
       onClose={onClose}
       footerLeft={`${filtered.length} ${t("vehicles")}`}
-      toast={toast}
     >
       <div className="flex items-center gap-[10px] px-5 py-[14px] border-b border-white/[0.06] flex-shrink-0">
         <div className="flex items-center gap-[10px] flex-1 bg-white/5 border border-white/10 rounded-[10px] px-[14px] h-[42px] focus-within:border-white/30 transition-colors">
-          <span className="text-[14px] text-white/40">⌕</span>
+          <Icon name="search" className="w-4 h-4 text-white/40 flex-shrink-0" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -55,8 +55,12 @@ export default function SpawnerScreen({ data, onClose, flash, toast }) {
               v.locked ? "opacity-40" : ""
             }`}
           >
-            <div className="w-[86px] h-[50px] rounded-lg border border-white/[0.08] thumb-stripes flex items-center justify-center flex-shrink-0 text-[20px] font-bold text-white/[0.22]">
-              {initials(v.name)}
+            <div className="w-[86px] h-[50px] rounded-lg border border-white/[0.08] thumb-stripes flex items-center justify-center flex-shrink-0 text-[20px] font-bold text-white/[0.22] overflow-hidden">
+              {v.image ? (
+                <img src={v.image} alt="" className="w-full h-full object-cover" onError={(e) => (e.target.style.display = "none")} />
+              ) : (
+                initials(v.name)
+              )}
             </div>
             <div className="flex flex-col gap-[7px] flex-1 min-w-0">
               <div className="text-[14.5px] font-semibold whitespace-nowrap overflow-hidden text-ellipsis">{v.name}</div>
@@ -84,10 +88,11 @@ export default function SpawnerScreen({ data, onClose, flash, toast }) {
         ))}
 
         {filtered.length === 0 && (
-          <div className="flex flex-col items-center gap-[10px] py-[90px] text-white/35">
-            <div className="text-[24px]">▢</div>
-            <div className="text-[13px] font-semibold">{t("noVehiclesAvailableToDrive")}</div>
-          </div>
+          <EmptyState
+            icon={search.trim() ? "search" : "car"}
+            title={search.trim() ? t("noSearchResults") : t("noVehiclesAvailableToDrive")}
+            description={search.trim() ? t("noSearchResultsHint") : undefined}
+          />
         )}
       </div>
 

@@ -21,6 +21,7 @@ lib.callback.register("nex_garages:server:get-impound-vehicles", function(src, g
   for _, row in ipairs(rows) do
     row.state = "impounded"
     row.location = garageId
+    row.canRename = Nex.CanPlayerRenameVehicle(src, row)
   end
 
   return { vehicles = rows, whitelisted = whitelisted }
@@ -30,7 +31,7 @@ end)
 -- Police impound command
 --
 
-RegisterCommand(Nex.Config.Impound.command or "iv", function(source)
+RegisterCommand(Nex.Config.Impound.command or "impound", function(source)
   local src = source
   if src <= 0 then return end
 
@@ -60,6 +61,11 @@ lib.callback.register("nex_garages:server:impound-vehicle", function(src, data)
   local plate = trimPlate(data.plate)
   local row = Nex.DB.GetVehicleByPlate(plate)
 
+  local reason = tostring(data.reason or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if reason ~= "" and Nex.ContainsBlacklistedWord(reason) then
+    return { ok = false, notice = Locale.blacklistedWordError }
+  end
+
   -- Vehicles that aren't in the database just get despawned by the client
   if not row then
     return { ok = true, unowned = true }
@@ -71,7 +77,7 @@ lib.callback.register("nex_garages:server:impound-vehicle", function(src, data)
   local impoundData = {
     by = playerInfo and playerInfo.name or "Unknown",
     byIdentifier = Nex.Bridge.Server.GetPlayerIdentifier(src),
-    reason = data.reason ~= "" and data.reason or nil,
+    reason = reason ~= "" and reason or nil,
     fee = math.max(0, tonumber(data.fee) or 0),
     availableAt = timeHours > 0 and (os.time() + timeHours * 3600) or 0,
     prevGarage = row.garage_id,
@@ -80,9 +86,9 @@ lib.callback.register("nex_garages:server:impound-vehicle", function(src, data)
 
   local stats = data.stats or {}
   Nex.DB.ImpoundVehicle(plate, data.retrievable and true or false, json.encode(impoundData), data.lot, {
-    fuel = math.max(0, math.min(100, tonumber(stats.fuel) or 100)),
-    body = math.max(0, math.min(1000, tonumber(stats.body) or 1000)),
-    engine = math.max(0, math.min(1000, tonumber(stats.engine) or 1000)),
+    fuel = NormalizeFuelPercent(stats.fuel),
+    body = math.max(0, math.min(1000, HealthToGameValue(stats.body))),
+    engine = math.max(0, math.min(1000, HealthToGameValue(stats.engine))),
     damage = stats.damage and json.encode(stats.damage) or ""
   })
 

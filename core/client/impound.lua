@@ -44,6 +44,11 @@ function ImpoundConfirmFromUi(body, cb)
     return cb({ ok = false, notice = Locale.noVehiclesNearbyError })
   end
 
+  local reason = tostring(body.reason or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if not Nex.Bridge.Client.RejectFilteredText(reason ~= "" and reason or nil, cb) then
+    return
+  end
+
   -- Optional customisation hook, runs before the entity is deleted
   TriggerEvent("nex_garages:client:ImpoundVehicle:config", vehicle)
 
@@ -66,6 +71,7 @@ function ImpoundConfirmFromUi(body, cb)
   })
 
   if not resp or not resp.ok then
+    if Nex.Bridge.Client.FinishNuiIfFiltered(resp, cb) then return end
     return cb({ ok = false, notice = resp and resp.notice or nil })
   end
 

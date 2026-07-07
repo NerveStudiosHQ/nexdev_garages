@@ -193,6 +193,41 @@ local notifiers = {
   end,
 }
 
+--- Framework notification only (QBCore / Qbox / ESX). Skips ox_lib and other integrations.
+---@param msg string
+---@param type? "success" | "warning" | "error"
+---@param time? number
+function Nex.Bridge.Client.NotifyDefault(msg, type, time)
+  notifiers.fallback(msg, type or "success", time or 5000)
+end
+
+--- Blocked word: framework notify only (no UI toast duplicate).
+---@param text string|nil
+---@param cb function|nil
+---@return boolean allowed
+function Nex.Bridge.Client.RejectFilteredText(text, cb)
+  if text == nil or tostring(text) == "" then return true end
+  local ok, notice = Nex.ValidateTextInput(text)
+  if ok then return true end
+  Nex.Bridge.Client.NotifyDefault(notice, "error")
+  if cb then cb({ ok = false }) end
+  return false
+end
+
+--- Server rejected blocked text: notify once and omit notice from the NUI response.
+---@param resp table|nil
+---@param cb function
+---@return boolean handled
+function Nex.Bridge.Client.FinishNuiIfFiltered(resp, cb)
+  resp = resp or { ok = false }
+  if not resp.ok and resp.notice == Locale.blacklistedWordError then
+    Nex.Bridge.Client.NotifyDefault(resp.notice, "error")
+    cb({ ok = false })
+    return true
+  end
+  return false
+end
+
 ---@param msg string
 ---@param type? "success" | "warning" | "error"
 ---@param time? number
@@ -301,53 +336,131 @@ end
 local EXPORT_FUEL_RESOURCES = {
   ["LegacyFuel"] = true, ["ps-fuel"] = true, ["lj-fuel"] = true, ["cdn-fuel"] = true,
   ["hyon_gas_station"] = true, ["okokGasStation"] = true, ["nd_fuel"] = true, ["myFuel"] = true,
+  ["Renewed-Fuel"] = true,
 }
+
+local function readStateFuel(vehicle)
+  local bag = Entity(vehicle).state
+  if bag and bag.fuel ~= nil then
+    return NormalizeFuelPercent(bag.fuel)
+  end
+  return nil
+end
+
+local function readNativeFuelPercent(vehicle)
+  local level = GetVehicleFuelLevel(vehicle)
+  if not level or level <= 0 then return 0 end
+  -- Native fuel is ~0-65 on most vehicles; scale to a 0-100 display value
+  return NormalizeFuelPercent((level / 65.0) * 100)
+end
+
+local fuelGetHandlers = {
+  detect = {
+    "ox_fuel", "LegacyFuel", "ps-fuel", "lj-fuel", "cdn-fuel", "hyon_gas_station",
+    "okokGasStation", "nd_fuel", "myFuel", "ti_fuel", "Renewed-Fuel", "rcore_fuel",
+  },
+
+  ["ox_fuel"] = function(vehicle)
+    return readStateFuel(vehicle) or readNativeFuelPercent(vehicle)
+  end,
+
+  ["ti_fuel"] = function(vehicle)
+    local level, fuelType = exports["ti_fuel"]:getFuel(vehicle)
+    TriggerServerEvent("nex_garages:server:save-ti-fuel-type", Nex.Bridge.Client.GetPlate(vehicle), fuelType)
+    return NormalizeFuelPercent(level)
+  end,
+
+  ["rcore_fuel"] = function(vehicle)
+    return NormalizeFuelPercent(exports.rcore_fuel:GetVehicleFuelPercentage(vehicle))
+  end,
+
+  ["none"] = function(vehicle)
+    return readStateFuel(vehicle) or readNativeFuelPercent(vehicle)
+  end,
+
+  fallback = function(vehicle)
+    if EXPORT_FUEL_RESOURCES[Integrations.fuel] then
+      return NormalizeFuelPercent(exports[Integrations.fuel]:GetFuel(vehicle))
+    end
+    return readStateFuel(vehicle) or readNativeFuelPercent(vehicle)
+  end,
+}
+
+for resource, _ in pairs(EXPORT_FUEL_RESOURCES) do
+  if resource ~= "Renewed-Fuel" then
+    fuelGetHandlers[resource] = function(vehicle)
+      return NormalizeFuelPercent(exports[resource]:GetFuel(vehicle))
+    end
+  end
+end
+
+fuelGetHandlers["Renewed-Fuel"] = function(vehicle)
+  return NormalizeFuelPercent(exports["Renewed-Fuel"]:GetFuel(vehicle))
+end
+
+local function applyNativeFuelLevel(vehicle, fuelLevel)
+  fuelLevel = NormalizeFuelPercent(fuelLevel)
+  SetVehicleFuelLevel(vehicle, (fuelLevel / 100.0) * 65.0)
+end
+
+local fuelSetHandlers = {
+  detect = fuelGetHandlers.detect,
+
+  ["ox_fuel"] = function(vehicle, fuelLevel)
+    Entity(vehicle).state.fuel = NormalizeFuelPercent(fuelLevel)
+  end,
+
+  ["ti_fuel"] = function(vehicle, fuelLevel)
+    local fuelType = lib.callback.await("nex_garages:server:get-ti-fuel-type", false, Nex.Bridge.Client.GetPlate(vehicle))
+    exports["ti_fuel"]:setFuel(vehicle, NormalizeFuelPercent(fuelLevel), fuelType or nil)
+  end,
+
+  ["rcore_fuel"] = function(vehicle, fuelLevel)
+    exports.rcore_fuel:SetVehicleFuel(vehicle, NormalizeFuelPercent(fuelLevel))
+  end,
+
+  ["none"] = function(vehicle, fuelLevel)
+    fuelLevel = NormalizeFuelPercent(fuelLevel)
+    if Entity(vehicle).state.fuel ~= nil then
+      Entity(vehicle).state.fuel = fuelLevel
+    else
+      applyNativeFuelLevel(vehicle, fuelLevel)
+    end
+  end,
+
+  fallback = function(vehicle, fuelLevel)
+    local fuel = Integrations.fuel
+    fuelLevel = NormalizeFuelPercent(fuelLevel)
+    if EXPORT_FUEL_RESOURCES[fuel] then
+      exports[fuel]:SetFuel(vehicle, fuelLevel)
+    elseif Entity(vehicle).state.fuel ~= nil then
+      Entity(vehicle).state.fuel = fuelLevel
+    else
+      applyNativeFuelLevel(vehicle, fuelLevel)
+    end
+  end,
+}
+
+for resource, _ in pairs(EXPORT_FUEL_RESOURCES) do
+  fuelSetHandlers[resource] = function(vehicle, fuelLevel)
+    exports[resource]:SetFuel(vehicle, NormalizeFuelPercent(fuelLevel))
+  end
+end
 
 ---@param vehicle integer
 ---@return number fuelLevel
 function Nex.Bridge.Client.VehicleGetFuel(vehicle)
   if not DoesEntityExist(vehicle) then return 0 end
-
-  local fuel = Integrations.fuel
-
-  if EXPORT_FUEL_RESOURCES[fuel] then
-    return exports[fuel]:GetFuel(vehicle)
-  end
-
-  if fuel == "ti_fuel" then
-    local level, fuelType = exports["ti_fuel"]:getFuel(vehicle)
-    TriggerServerEvent("nex_garages:server:save-ti-fuel-type", Nex.Bridge.Client.GetPlate(vehicle), fuelType)
-    return level
-  end
-
-  if fuel == "ox_fuel" or fuel == "Renewed-Fuel" then
-    return GetVehicleFuelLevel(vehicle)
-  end
-
-  if fuel == "rcore_fuel" then
-    return exports.rcore_fuel:GetVehicleFuelPercentage(vehicle)
-  end
-
-  return 65 -- no fuel system configured
+  local getter = pickHandler(fuelGetHandlers, Integrations.fuel) or fuelGetHandlers.fallback
+  return getter(vehicle)
 end
 
 ---@param vehicle integer
 ---@param fuelLevel number
 function Nex.Bridge.Client.VehicleSetFuel(vehicle, fuelLevel)
   if not DoesEntityExist(vehicle) then return false end
-
-  local fuel = Integrations.fuel
-
-  if EXPORT_FUEL_RESOURCES[fuel] or fuel == "Renewed-Fuel" then
-    exports[fuel]:SetFuel(vehicle, fuelLevel)
-  elseif fuel == "ti_fuel" then
-    local fuelType = lib.callback.await("nex_garages:server:get-ti-fuel-type", false, Nex.Bridge.Client.GetPlate(vehicle))
-    exports["ti_fuel"]:setFuel(vehicle, fuelLevel, fuelType or nil)
-  elseif fuel == "ox_fuel" then
-    Entity(vehicle).state.fuel = fuelLevel
-  elseif fuel == "rcore_fuel" then
-    exports.rcore_fuel:SetVehicleFuel(vehicle, fuelLevel)
-  end
+  local setter = pickHandler(fuelSetHandlers, Integrations.fuel) or fuelSetHandlers.fallback
+  setter(vehicle, fuelLevel)
 end
 
 --

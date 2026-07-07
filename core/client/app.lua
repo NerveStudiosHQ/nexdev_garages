@@ -45,6 +45,17 @@ function CloseNui()
   SendNUIMessage({ action = "nex:close" })
 end
 
+function HideNui()
+  SetNuiFocus(false, false)
+  SendNUIMessage({ action = "nex:hide" })
+end
+
+function ShowNui()
+  if not uiOpen then return end
+  SetNuiFocus(true, true)
+  SendNUIMessage({ action = "nex:show" })
+end
+
 function IsNuiOpen()
   return uiOpen
 end
@@ -52,32 +63,6 @@ end
 --
 -- Vehicle row -> UI payload mapping
 --
-
----@param model string|number|false
----@return string|false imageName
-local function getModelImageName(model)
-  if not model then return false end
-  if type(model) == "string" then return model:lower() end
-
-  local displayName = GetDisplayNameFromVehicleModel(model)
-  if displayName and displayName ~= "CARNOTFOUND" then return displayName:lower() end
-  return false
-end
-
--- Remote thumbnail URL from Nex.Config.VehicleImages (Fivemanage / any CDN)
----@param imageName string|false
----@return string|false
-local function getVehicleImageUrl(imageName)
-  local images = Nex.Config.VehicleImages
-  if not imageName or not images then return false end
-
-  if images.overrides and images.overrides[imageName] then
-    return images.overrides[imageName]
-  end
-
-  if images.url then return images.url:format(imageName) end
-  return false
-end
 
 -- Rows arrive from the server with { row..., state, location } precomputed
 ---@param rows table[]
@@ -87,7 +72,7 @@ function MapVehiclesForUi(rows)
 
   for _, row in ipairs(rows) do
     local model = Nex.Bridge.Client.GetModelColumn(row)
-    local imageName = getModelImageName(model)
+    local imageUrl, imageKey = GetVehicleImageUrl(model)
 
     local impound = false
     if row.impound == 1 and row.impound_data and row.impound_data ~= "" then
@@ -106,23 +91,80 @@ function MapVehiclesForUi(rows)
       impound = { by = false, reason = "", fee = 0, retrievable = row.impound_retrievable == 1, availableAt = 0, canRelease = row.impound_retrievable == 1 }
     end
 
+    local speedClass = nil
+    local speedClassLabel = nil
+    if GetVehicleClassConfig().enabled and model then
+      speedClass = GetVehicleSpeedClass(model)
+      if speedClass then
+        speedClassLabel = VehicleClassLabel(speedClass)
+      end
+    end
+
     vehicles[#vehicles + 1] = {
       plate = trimPlate(row.plate),
       name = GetRowDisplayName(row),
-      model = imageName or tostring(model),
-      fuel = math.max(0, math.min(100, round(tonumber(row.fuel) or 100))),
-      engine = HealthToPercent(row.engine),
-      body = HealthToPercent(row.body),
+      defaultName = GetRowDefaultName(row),
+      nickname = row.nickname and row.nickname ~= "" and row.nickname or nil,
+      canRename = row.canRename == true,
+      model = imageKey or tostring(model),
+      fuel = GetRowFuelPercent(row),
+      engine = GetRowEnginePercent(row),
+      body = GetRowBodyPercent(row),
       state = row.state or "here",
       location = row.location or row.garage_id or "",
       impound = impound,
       financed = (tonumber(row.balance) or 0) > 0,
-      canTransfer = row.job_vehicle ~= 1 and row.gang_vehicle ~= 1,
-      image = getVehicleImageUrl(imageName)
+      financeBlocked = row.financeBlocked == true,
+      canTransfer = row.job_vehicle ~= 1 and row.gang_vehicle ~= 1 and row.isOwner == true,
+      canRename = row.canRename == true,
+      isOwner = row.isOwner == true,
+      sharedAccess = row.sharedAccess == true,
+      pinned = row.pinned == true,
+      canPin = row.canPin == true,
+      mileage = tonumber(row.mileage) or 0,
+      needsService = row.needsService == true,
+      repairCost = tonumber(row.repairCost) or 0,
+      canRepair = row.canRepair == true,
+      canShare = row.canShare == true,
+      canSell = row.canSell == true,
+      image = imageUrl,
+      speedClass = speedClass,
+      speedClassLabel = speedClassLabel,
     }
   end
 
   return vehicles
+end
+
+local function buildGarageClassUiPayload(garage)
+  local cfg = GetVehicleClassConfig()
+  if not cfg.enabled or not garage or garage.type ~= "car" then
+    return { vehicleClassesEnabled = false, garageVehicleClasses = {}, garageVehicleClassLabels = {} }
+  end
+
+  local classes = garage.vehicleClasses or {}
+  local labels = {}
+  for _, classId in ipairs(classes) do
+    labels[#labels + 1] = VehicleClassLabel(classId)
+  end
+
+  return {
+    vehicleClassesEnabled = true,
+    garageVehicleClasses = classes,
+    garageVehicleClassLabels = labels,
+  }
+end
+
+local function buildFeaturesUiPayload()
+  local cfg = Nex.Config.Features or {}
+  return {
+    pins = cfg.pins and cfg.pins.enabled ~= false,
+    repair = cfg.repair and cfg.repair.enabled ~= false,
+    share = cfg.sharedAccess and cfg.sharedAccess.enabled ~= false,
+    sell = cfg.sellVehicle and cfg.sellVehicle.enabled ~= false,
+    track = cfg.trackBlip and cfg.trackBlip.enabled ~= false,
+    mileage = cfg.mileage and cfg.mileage.enabled ~= false,
+  }
 end
 
 --
@@ -157,7 +199,7 @@ RegisterNetEvent("nex_garages:client:open-garage", function(garageId, vehicleTyp
 
     CurrentGarage.isImpoundWhitelisted = result.whitelisted or false
 
-    OpenNui("nex:openGarage", {
+    local payload = {
       garageId = garageId,
       garageLabel = garageId,
       garageType = "impound",
@@ -166,8 +208,10 @@ RegisterNetEvent("nex_garages:client:open-garage", function(garageId, vehicleTyp
       isImpoundWhitelisted = result.whitelisted or false,
       vehicles = MapVehiclesForUi(result.vehicles or {}),
       transfers = { betweenGarages = false, betweenPlayers = false, cost = 0 },
-      returnCost = 0
-    })
+      returnCost = 0,
+    }
+    for key, value in pairs(buildGarageClassUiPayload(garage)) do payload[key] = value end
+    OpenNui("nex:openGarage", payload)
     return
   end
 
@@ -177,6 +221,7 @@ RegisterNetEvent("nex_garages:client:open-garage", function(garageId, vehicleTyp
 
     local vehicles = {}
     for _, entry in ipairs(result.vehicles or {}) do
+      local imageUrl = GetVehicleImageUrl(entry.model)
       vehicles[#vehicles + 1] = {
         index = entry.index,
         model = entry.model,
@@ -186,7 +231,8 @@ RegisterNetEvent("nex_garages:client:open-garage", function(garageId, vehicleTyp
         locked = entry.locked or false,
         livery = entry.livery,
         extras = entry.extras or {},
-        hasSetupMenu = entry.hasSetupMenu or false
+        hasSetupMenu = entry.hasSetupMenu or false,
+        image = imageUrl,
       }
     end
 
@@ -209,7 +255,7 @@ RegisterNetEvent("nex_garages:client:open-garage", function(garageId, vehicleTyp
   if garage.garageType == "gang" and Nex.Config.GangGarages.interiors then canGoInside = true end
   if CurrentGarage.type ~= "car" then canGoInside = false end
 
-  OpenNui("nex:openGarage", {
+  local payload = {
     garageId = garageId,
     garageLabel = garageId,
     garageType = garage.garageType,
@@ -217,13 +263,17 @@ RegisterNetEvent("nex_garages:client:open-garage", function(garageId, vehicleTyp
     canGoInside = canGoInside,
     isImpoundWhitelisted = false,
     vehicles = MapVehiclesForUi(result.vehicles or {}),
+    capacity = result.capacity or { max = 0, used = 0, storeFee = 0 },
+    features = buildFeaturesUiPayload(),
     transfers = {
       betweenGarages = Nex.Config.Transfers.betweenGarages and (garage.garageType == "personal" or garage.garageType == "private"),
       betweenPlayers = Nex.Config.Transfers.betweenPlayers and (garage.garageType == "personal" or garage.garageType == "private"),
       cost = Nex.Config.Transfers.garageCost or 0
     },
     returnCost = Nex.Config.Retrieval.returnCost or 0
-  })
+  }
+  for key, value in pairs(buildGarageClassUiPayload(garage)) do payload[key] = value end
+  OpenNui("nex:openGarage", payload)
 end)
 
 --
@@ -309,8 +359,108 @@ RegisterNUICallback("nex:privGarage:getCoords", function(_, cb)
   })
 end)
 
+RegisterNUICallback("nex:customGarage:create", function(body, cb)
+  CustomGarageSave(body, false, cb)
+end)
+
+RegisterNUICallback("nex:customGarage:update", function(body, cb)
+  CustomGarageSave(body, true, cb)
+end)
+
+RegisterNUICallback("nex:customGarage:delete", function(body, cb)
+  CustomGarageDelete(body, cb)
+end)
+
+RegisterNUICallback("nex:customGarage:teleport", function(body, cb)
+  local ok = TeleportToGarageLocation(body and body.coords, body and body.name)
+  cb({ ok = ok })
+end)
+
+RegisterNUICallback("nex:customGarage:getCoords", function(body, cb)
+  body = body or {}
+
+  if body.kind == "spawn" then
+    CreateThread(function()
+      HideNui()
+      local result = PlaceCustomGarageSpawn(body.vehicleType or "car", body.existingSpawn)
+      ShowNui()
+      if result == false then
+        cb(nil)
+      else
+        cb(result)
+      end
+    end)
+    return
+  end
+
+  local coords = GetEntityCoords(cache.ped)
+  cb({
+    x = round(coords.x, 2),
+    y = round(coords.y, 2),
+    z = round(coords.z, 2)
+  })
+end)
+
+RegisterNUICallback("nex:pinVehicle", function(body, cb)
+  local resp = lib.callback.await("nex_garages:server:pin-vehicle", false, body.plate, body.pinned)
+  cb(resp or { ok = false })
+end)
+
+RegisterNUICallback("nex:repairVehicle", function(body, cb)
+  local resp = lib.callback.await("nex_garages:server:repair-vehicle", false, body.plate)
+  cb(resp or { ok = false })
+end)
+
+RegisterNUICallback("nex:getShareOptions", function(body, cb)
+  local options = lib.callback.await("nex_garages:server:get-share-options", false, body.plate)
+  cb(options or { players = {}, shared = {} })
+end)
+
+RegisterNUICallback("nex:updateVehicleShare", function(body, cb)
+  local resp = lib.callback.await(
+    "nex_garages:server:update-vehicle-share",
+    false,
+    body.plate,
+    body.identifier,
+    body.add == true
+  )
+  cb(resp or { ok = false })
+end)
+
+RegisterNUICallback("nex:sellVehicle", function(body, cb)
+  local resp = lib.callback.await("nex_garages:server:sell-vehicle", false, body.plate, body.targetId, body.price)
+  cb(resp or { ok = false })
+end)
+
+RegisterNUICallback("nex:customGarage:export", function(_, cb)
+  local resp = lib.callback.await("nex_garages:server:custom-garage-export", false)
+  cb(resp or { ok = false })
+end)
+
+RegisterNUICallback("nex:customGarage:import", function(body, cb)
+  local resp = lib.callback.await("nex_garages:server:custom-garage-import", false, body)
+  cb(resp or { ok = false })
+end)
+
+RegisterNUICallback("nex:renameVehicle", function(body, cb)
+  local nickname = tostring(body.nickname or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if not Nex.Bridge.Client.RejectFilteredText(nickname ~= "" and nickname or nil, cb) then
+    return
+  end
+
+  local resp = lib.callback.await("nex_garages:server:rename-vehicle", false, body.plate, body.nickname)
+  if Nex.Bridge.Client.FinishNuiIfFiltered(resp, cb) then return end
+  cb(resp or { ok = false })
+end)
+
 RegisterNUICallback("nex:plateConfirm", function(body, cb)
+  local newPlate = trimPlate(tostring(body.newPlate or "")):upper()
+  if not Nex.Bridge.Client.RejectFilteredText(newPlate ~= "" and newPlate or nil, cb) then
+    return
+  end
+
   local resp = lib.callback.await("nex_garages:server:change-plate", false, body.plate, body.newPlate)
+  if Nex.Bridge.Client.FinishNuiIfFiltered(resp, cb) then return end
   if resp and resp.ok then
     -- Update the physical vehicle too, if it's still nearby
     local vehicle = GetClosestVehicleToPed(10.0)
@@ -320,6 +470,8 @@ RegisterNUICallback("nex:plateConfirm", function(body, cb)
 
     Nex.Bridge.Client.Notify(localeFormat(Locale.vehiclePlateUpdateSuccess, body.newPlate), "success")
     CloseNui()
+  elseif resp and resp.notice then
+    Nex.Bridge.Client.Notify(resp.notice, "error")
   end
   cb(resp or { ok = false })
 end)

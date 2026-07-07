@@ -21,7 +21,7 @@ function GetVehicleStatsForSave(vehicle)
     props = Nex.Bridge.Client.GetVehicleProperties(vehicle)
   end
 
-  local fuel = round(Nex.Bridge.Client.VehicleGetFuel(vehicle) or 65, 1)
+  local fuel = round(Nex.Bridge.Client.VehicleGetFuel(vehicle) or 100, 1)
   local engine = round(GetVehicleEngineHealth(vehicle), 1)
   local body = round(GetVehicleBodyHealth(vehicle), 1)
 
@@ -30,12 +30,20 @@ function GetVehicleStatsForSave(vehicle)
     damage = getVehicleDeformation(vehicle)
   end
 
+  local mileage = nil
+  if Nex.Config.Features and Nex.Config.Features.mileage and Nex.Config.Features.mileage.enabled then
+    if GetVehicleOdometerReading then
+      mileage = GetVehicleOdometerReading(vehicle) / 1000.0
+    end
+  end
+
   return {
     props = props,
     fuel = fuel,
     engine = engine,
     body = body,
-    damage = damage
+    damage = damage,
+    mileage = mileage,
   }
 end
 
@@ -52,15 +60,21 @@ function ApplyVehicleStats(vehicle, row, props)
     SetVehicleNumberPlateText(vehicle, row.plate)
   end
 
-  local fuel = tonumber(row.fuel) or 65
+  local fuel = GetRowFuelPercent(row)
   Nex.Bridge.Client.VehicleSetFuel(vehicle, fuel)
 
   if Nex.Config.Spawning.saveDamage then
     local engine = tonumber(row.engine)
     local body = tonumber(row.body)
-    if engine then SetVehicleEngineHealth(vehicle, engine + 0.0) end
+    local propsData = props or decodeRowProps(row)
+    if propsData then
+      if propsData.engineHealth ~= nil then engine = propsData.engineHealth end
+      if propsData.bodyHealth ~= nil then body = propsData.bodyHealth end
+    end
+
+    if engine then SetVehicleEngineHealth(vehicle, HealthToGameValue(engine) + 0.0) end
     if body then
-      SetVehicleBodyHealth(vehicle, body + 0.0)
+      SetVehicleBodyHealth(vehicle, HealthToGameValue(body) + 0.0)
       SetVehicleDeformationFixed(vehicle)
     end
 
@@ -110,13 +124,64 @@ function DeleteVehicleEntity(vehicle)
   if DoesEntityExist(vehicle) then DeleteEntity(vehicle) end
 end
 
--- Scale a DB health value (0-1000) to UI percent (0-100)
+-- Scale a DB health value to UI percent (0-100)
 ---@param value number|string|nil
 ---@return integer
 function HealthToPercent(value)
-  local num = tonumber(value)
-  if not num then return 100 end
-  return math.max(0, math.min(100, round(num / 10)))
+  return NormalizeHealthPercent(value)
+end
+
+---@param row table
+---@return table|nil props
+local function decodeRowProps(row)
+  if not row then return nil end
+  local col = Nex.Config.Framework == "ESX" and row.vehicle or row.mods
+  if type(col) == "string" and col ~= "" then
+    local ok, props = pcall(json.decode, col)
+    if ok and type(props) == "table" then return props end
+  elseif type(col) == "table" then
+    return col
+  end
+  return nil
+end
+
+---@param row table
+---@return integer
+function GetRowFuelPercent(row)
+  local props = decodeRowProps(row)
+  if props and props.fuelLevel ~= nil then
+    return NormalizeFuelPercent(props.fuelLevel)
+  end
+  return NormalizeFuelPercent(row.fuel)
+end
+
+---@param row table
+---@return integer
+function GetRowEnginePercent(row)
+  local props = decodeRowProps(row)
+  if props and props.engineHealth ~= nil then
+    return NormalizeHealthPercent(props.engineHealth)
+  end
+  return NormalizeHealthPercent(row.engine)
+end
+
+---@param row table
+---@return integer
+function GetRowBodyPercent(row)
+  local props = decodeRowProps(row)
+  if props and props.bodyHealth ~= nil then
+    return NormalizeHealthPercent(props.bodyHealth)
+  end
+  return NormalizeHealthPercent(row.body)
+end
+
+-- Best display name for a vehicle row (nickname > configured label > GTA label)
+---@param row table
+---@return string
+function GetRowDefaultName(row)
+  local model = Nex.Bridge.Client.GetModelColumn(row)
+  if not model then return "Unknown" end
+  return Nex.Bridge.Client.GetVehicleLabel(model)
 end
 
 -- Best display name for a vehicle row (nickname > configured label > GTA label)
@@ -127,4 +192,68 @@ function GetRowDisplayName(row)
   local model = Nex.Bridge.Client.GetModelColumn(row)
   if not model then return "Unknown" end
   return Nex.Bridge.Client.GetVehicleLabel(model)
+end
+
+-- Build lookup keys for a model column value (spawn name and/or hash).
+---@param model string|number|false
+---@return string[]
+function BuildVehicleImageKeys(model)
+  local keys = {}
+
+  local function add(key)
+    if key == nil or key == false then return end
+    local text = tostring(key)
+    if text == "" then return end
+    local lower = text:lower()
+    if not tableContains(keys, lower) then
+      keys[#keys + 1] = lower
+    end
+  end
+
+  if not model then return keys end
+
+  if type(model) == "string" then
+    add(model)
+    local hash = joaat(model)
+    if IsModelInCdimage(hash) then
+      local display = GetDisplayNameFromVehicleModel(hash)
+      if display and display ~= "CARNOTFOUND" then add(display) end
+    end
+  elseif type(model) == "number" then
+    add(model)
+    if IsModelInCdimage(model) then
+      local display = GetDisplayNameFromVehicleModel(model)
+      if display and display ~= "CARNOTFOUND" then add(display) end
+    end
+  end
+
+  return keys
+end
+
+-- Resolve a remote thumbnail URL for a vehicle model.
+---@param model string|number|false
+---@return string|false url
+---@return string|false primaryKey
+function GetVehicleImageUrl(model)
+  local keys = BuildVehicleImageKeys(model)
+  if #keys == 0 then return false, false end
+
+  local links = Nex.Config.VehicleImageLinks or {}
+  local images = Nex.Config.VehicleImages or {}
+
+  for _, key in ipairs(keys) do
+    local url = Nex.LookupConfigTableEntry(links, key)
+    if url then return url, keys[1] end
+  end
+
+  for _, key in ipairs(keys) do
+    local url = Nex.LookupConfigTableEntry(images.overrides, key)
+    if url then return url, keys[1] end
+  end
+
+  if images.url then
+    return images.url:format(keys[1]), keys[1]
+  end
+
+  return false, keys[1]
 end

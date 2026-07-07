@@ -4,7 +4,7 @@
 ]]
 
 Nex.Config.Impound = {
-  command = "iv",           -- police impound command
+  command = "impound",      -- police impound command
   societyFund = "police",   -- job society fund that receives impound fees (optional)
   showBlips = true,
   uniqueBlips = false,

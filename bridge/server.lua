@@ -23,6 +23,78 @@ function Nex.Bridge.Server.IsAdmin(src)
   return IsPlayerAceAllowed(tostring(src), "command") or false
 end
 
+---@param src integer
+---@return string|false
+function Nex.Bridge.Server.GetPlayerGroup(src)
+  local srcStr = tostring(src)
+
+  if Nex.Config.Framework == "ESX" then
+    local player = Nex.Bridge.Server.GetPlayer(src)
+    return player and player.getGroup() or false
+  end
+
+  -- Qbox / QBCore: permissions live in ACE, not PlayerData.group
+  if Nex.Config.Framework == "Qbox" or Nex.Config.Framework == "QBCore" then
+    local permissions = { "god", "admin", "mod", "user" }
+    local cfg = Nex.Config.CustomGarages
+    if cfg and cfg.allowedGroups then
+      permissions = cfg.allowedGroups
+    end
+
+    for _, perm in ipairs(permissions) do
+      if IsPlayerAceAllowed(srcStr, perm) or IsPlayerAceAllowed(srcStr, "group." .. perm) then
+        return perm
+      end
+    end
+
+    if Nex.Config.Framework == "Qbox" then
+      local ok, perms = pcall(exports.qbx_core.GetPermission, exports.qbx_core, src)
+      if ok and type(perms) == "table" then
+        for perm in pairs(perms) do
+          if perms[perm] then return perm end
+        end
+      end
+    elseif Nex.Config.Framework == "QBCore" then
+      local ok, perms = pcall(QBCore.Functions.GetPermission, src)
+      if ok and type(perms) == "table" then
+        for perm in pairs(perms) do
+          if perms[perm] then return perm end
+        end
+      end
+    end
+  end
+
+  local player = Nex.Bridge.Server.GetPlayer(src)
+  return player and player.PlayerData and player.PlayerData.group or "user"
+end
+
+---@param src integer
+---@param groups string[]
+---@return boolean
+function Nex.Bridge.Server.IsInGroup(src, groups)
+  if type(groups) ~= "table" or #groups == 0 then return false end
+
+  local srcStr = tostring(src)
+
+  for _, group in ipairs(groups) do
+    -- Qbox: add_ace group.admin admin allow — check the permission name ("admin")
+    if IsPlayerAceAllowed(srcStr, group) then return true end
+    -- Also accept principal-style checks ("group.admin")
+    if IsPlayerAceAllowed(srcStr, "group." .. group) then return true end
+
+    if Nex.Config.Framework == "Qbox" then
+      local ok, has = pcall(exports.qbx_core.HasPermission, exports.qbx_core, src, group)
+      if ok and has then return true end
+    elseif Nex.Config.Framework == "QBCore" then
+      local ok, has = pcall(QBCore.Functions.HasPermission, src, group)
+      if ok and has then return true end
+    end
+  end
+
+  local playerGroup = Nex.Bridge.Server.GetPlayerGroup(src)
+  return playerGroup and tableContains(groups, playerGroup) or false
+end
+
 --
 -- Society funds
 --

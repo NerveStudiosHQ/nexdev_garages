@@ -31,6 +31,10 @@ lib.callback.register("nex_garages:server:change-plate", function(src, oldPlate,
   newPlate = trimPlate(tostring(newPlate or "")):upper():sub(1, 8)
   if newPlate == "" then return { ok = false } end
 
+  if Nex.ContainsBlacklistedWord(newPlate) then
+    return { ok = false, notice = Locale.blacklistedWordError }
+  end
+
   local row = Nex.DB.GetVehicleByPlate(oldPlate)
   if not row then
     return { ok = false, notice = Locale.vehicleNotOwnedError }

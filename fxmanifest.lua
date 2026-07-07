@@ -4,18 +4,21 @@ lua54 "yes"
 
 name "nex_garages"
 author "NEX.dev (donk & 6disr)"
-description "NEX Garages — garage & impound system for QBCore / Qbox / ESX with a React NUI"
-version "1.0.0"
+description "NEX Garages — garage & impound system for QBCore / Qbox / ESX"
+version "1.0.1"
 
 shared_scripts {
   "@ox_lib/init.lua",
   "config/main.lua", -- must load first: creates Nex.Config
+  "config/word-filter.lua",
+  "config/features.lua",
   "config/integrations.lua",
   "config/controls.lua",
   "config/vehicles.lua",
   "config/vehicle-images.lua",
   "config/impound.lua",
   "config/private-garages.lua",
+  "config/custom-garages.lua",
   "config/commands.lua",
   "config/garages.lua",
   "core/shared.lua",

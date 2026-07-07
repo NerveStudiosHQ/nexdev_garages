@@ -19,6 +19,36 @@ local function fadeIn()
   DoScreenFadeIn(400)
 end
 
+local function ensureInteriorLoaded()
+  local cfg = Nex.Config.Interior or {}
+  local entrance = cfg.entrance
+  if not entrance then return 0 end
+
+  local ipl = cfg.ipl
+  if ipl and ipl ~= "" then
+    RequestIpl(ipl)
+  end
+
+  local timeout = GetGameTimer() + 10000
+  while GetGameTimer() < timeout do
+    local interiorId = GetInteriorAtCoords(entrance.x, entrance.y, entrance.z)
+    if interiorId ~= 0 then
+      PinInteriorInMemory(interiorId)
+
+      for _, prop in ipairs(cfg.interiorProps or {}) do
+        EnableInteriorProp(interiorId, prop)
+      end
+
+      RefreshInterior(interiorId)
+      return interiorId
+    end
+
+    Wait(50)
+  end
+
+  return 0
+end
+
 local function deleteDisplayVehicles()
   for _, display in ipairs(interior.displayVehicles) do
     if DoesEntityExist(display.entity) then
@@ -65,6 +95,13 @@ local function spawnDisplayVehicles(rows)
         while not HasModelLoaded(hash) and GetGameTimer() < timeout do Wait(10) end
 
         if HasModelLoaded(hash) then
+          RequestCollisionAtCoord(pos.x, pos.y, pos.z)
+          local colTimeout = GetGameTimer() + 2000
+          while not HasCollisionLoadedAroundEntity(cache.ped) and GetGameTimer() < colTimeout do
+            RequestCollisionAtCoord(pos.x, pos.y, pos.z)
+            Wait(10)
+          end
+
           -- Local-only entity: nobody else is in this routing bucket anyway
           local vehicle = CreateVehicle(hash, pos.x, pos.y, pos.z, pos.w, false, false)
           if DoesEntityExist(vehicle) then
@@ -202,10 +239,13 @@ function EnterGarageInterior(garageId)
 
   fadeOut()
 
+  ensureInteriorLoaded()
+
   local entrance = Nex.Config.Interior.entrance
   SetEntityCoords(cache.ped, entrance.x, entrance.y, entrance.z, false, false, false, false)
   SetEntityHeading(cache.ped, entrance.w or 0.0)
 
+  Wait(250)
   spawnDisplayVehicles(resp.vehicles or {})
 
   Wait(500)
@@ -224,5 +264,13 @@ AddEventHandler("onResourceStop", function(resourceName)
   local garage = interior.garage
   if garage and garage.coords then
     SetEntityCoords(cache.ped, garage.coords.x, garage.coords.y, garage.coords.z, false, false, false, false)
+  end
+end)
+
+-- Preload the showroom shell so the first "Go inside" is instant
+CreateThread(function()
+  local cfg = Nex.Config.Interior
+  if cfg and cfg.ipl and cfg.ipl ~= "" then
+    RequestIpl(cfg.ipl)
   end
 end)

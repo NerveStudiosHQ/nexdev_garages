@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from "react"
 import { fetchNui } from "../lib/nui"
 import { makeT } from "../lib/format"
-import { Panel, PrimaryButton, OutlineButton, Modal, Field, TextInput, Select, CloseButton } from "./ui"
+import { Panel, PrimaryButton, OutlineButton, Modal, Field, TextInput, Select, CloseButton, EmptyState } from "./ui"
+import { Icon } from "./icons"
 
 /** /privategarages admin UI: list, create, edit, delete private garages. */
-export default function PrivateGaragesScreen({ data, onClose, flash, toast }) {
+export default function PrivateGaragesScreen({ data, onClose, flash }) {
   const t = makeT(data.locale)
   const [garages, setGarages] = useState(data.garages || [])
   const [search, setSearch] = useState("")
@@ -33,10 +34,10 @@ export default function PrivateGaragesScreen({ data, onClose, flash, toast }) {
   }
 
   return (
-    <Panel icon="⌂" title={t("createPrivateGarage")} onClose={onClose} footerLeft={`${filtered.length}`} toast={toast}>
+    <Panel icon={<Icon name="home" className="w-[18px] h-[18px]" />} title={t("createPrivateGarage")} onClose={onClose} footerLeft={`${filtered.length}`}>
       <div className="flex items-center gap-[10px] px-5 py-[14px] border-b border-white/[0.06] flex-shrink-0">
         <div className="flex items-center gap-[10px] flex-1 bg-white/5 border border-white/10 rounded-[10px] px-[14px] h-[42px] focus-within:border-white/30 transition-colors">
-          <span className="text-[14px] text-white/40">⌕</span>
+          <Icon name="search" className="w-4 h-4 text-white/40 flex-shrink-0" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -48,7 +49,7 @@ export default function PrivateGaragesScreen({ data, onClose, flash, toast }) {
           onClick={() => setEditing("new")}
           className="h-[42px] px-[18px] flex items-center gap-2 bg-white text-black rounded-[10px] text-[13px] font-semibold cursor-pointer whitespace-nowrap flex-shrink-0 hover:bg-white/[0.82] transition-colors"
         >
-          <span className="text-[14px]">+</span>
+          <Icon name="plus" className="w-4 h-4" />
           <span>{t("createPrivateGarage")}</span>
         </div>
       </div>
@@ -78,10 +79,7 @@ export default function PrivateGaragesScreen({ data, onClose, flash, toast }) {
         ))}
 
         {filtered.length === 0 && (
-          <div className="flex flex-col items-center gap-[10px] py-[90px] text-white/35">
-            <div className="text-[24px]">⌂</div>
-            <div className="text-[13px] font-semibold">{t("noPrivateGarages")}</div>
-          </div>
+          <EmptyState icon="home" title={t("noPrivateGarages")} />
         )}
       </div>
 

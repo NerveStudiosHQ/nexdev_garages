@@ -3,7 +3,7 @@
 ]]
 
 Nex.Config.Integrations = {
-  fuel = "none",          -- "LegacyFuel", "ps-fuel", "lj-fuel", "ox_fuel", "cdn-fuel", "hyon_gas_station",
+  fuel = "auto",          -- "auto", "none", "LegacyFuel", "ps-fuel", "lj-fuel", "ox_fuel", "cdn-fuel", "hyon_gas_station",
                           -- "okokGasStation", "nd_fuel", "myFuel", "ti_fuel", "Renewed-Fuel", "rcore_fuel", "none"
   vehicleKeys = "none",   -- "qb-vehiclekeys", "MrNewbVehicleKeys", "jaksam-vehicles-keys", "qs-vehiclekeys",
                           -- "mk_vehiclekeys", "wasabi_carlock", "cd_garage", "okokGarage", "t1ger_keys",

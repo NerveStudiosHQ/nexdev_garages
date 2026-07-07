@@ -2,21 +2,29 @@ import React, { useMemo, useState } from "react"
 import { motion, AnimatePresence } from "motion/react"
 import { fetchNui } from "../lib/nui"
 import { makeFormatters, makeT, initials } from "../lib/format"
-import { Panel, PrimaryButton, OutlineButton, StatBar, Modal, Select } from "./ui"
+import { Panel, PrimaryButton, OutlineButton, VehicleStatsPanel, Modal, Select, EmptyState, Field, TextInput } from "./ui"
+import { Icon } from "./icons"
 import { mockTransferOptions } from "../lib/mock"
 
 const PER_PAGE = 50
+const STATE_FILTERS = ["all", "here", "out", "elsewhere"]
 
-export default function GarageScreen({ data, onClose, flash, toast }) {
+export default function GarageScreen({ data, onClose, flash }) {
   const {
     garageId,
     garageLabel,
     garageType,
+    vehicleType,
     canGoInside,
     isImpoundWhitelisted,
     vehicles: initialVehicles,
     transfers,
     returnCost,
+    capacity,
+    features,
+    vehicleClassesEnabled,
+    garageVehicleClasses,
+    garageVehicleClassLabels,
     locale,
     format,
   } = data
@@ -26,25 +34,43 @@ export default function GarageScreen({ data, onClose, flash, toast }) {
 
   const [vehicles, setVehicles] = useState(initialVehicles || [])
   const [search, setSearch] = useState("")
+  const [stateFilter, setStateFilter] = useState("all")
   const [expandedPlate, setExpandedPlate] = useState(null)
   const [page, setPage] = useState(0)
-  const [transferFor, setTransferFor] = useState(null) // vehicle being transferred
+  const [transferFor, setTransferFor] = useState(null)
+  const [renameFor, setRenameFor] = useState(null)
+  const [shareFor, setShareFor] = useState(null)
+  const [sellFor, setSellFor] = useState(null)
   const [busy, setBusy] = useState(false)
 
   const isImpound = garageType === "impound"
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
-    if (!q) return vehicles
-    return vehicles.filter(
-      (v) => v.name.toLowerCase().includes(q) || v.plate.toLowerCase().includes(q)
-    )
-  }, [vehicles, search])
+    let list = vehicles
+
+    if (q) {
+      list = list.filter((v) => v.name.toLowerCase().includes(q) || v.plate.toLowerCase().includes(q))
+    }
+
+    if (stateFilter !== "all") {
+      list = list.filter((v) => v.state === stateFilter)
+    }
+
+    return [...list].sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1
+      return a.name.localeCompare(b.name)
+    })
+  }, [vehicles, search, stateFilter])
 
   const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE))
   const pageItems = filtered.slice(page * PER_PAGE, (page + 1) * PER_PAGE)
 
   const removeVehicle = (plate) => setVehicles((list) => list.filter((v) => v.plate !== plate))
+
+  const updateVehicle = (plate, patch) => {
+    setVehicles((list) => list.map((v) => (v.plate === plate ? { ...v, ...patch } : v)))
+  }
 
   const takeOut = async (v) => {
     if (busy) return
@@ -60,7 +86,30 @@ export default function GarageScreen({ data, onClose, flash, toast }) {
 
   const track = async (v) => {
     await fetchNui("nex:track", { plate: v.plate }, { ok: true })
-    flash(`${v.name} — ${t("vehicleNotInGarage")}`)
+  }
+
+  const togglePin = async (v) => {
+    const resp = await fetchNui("nex:pinVehicle", { plate: v.plate, pinned: !v.pinned }, { ok: true, pinned: !v.pinned })
+    if (resp.ok) updateVehicle(v.plate, { pinned: resp.pinned })
+  }
+
+  const repair = async (v) => {
+    if (busy) return
+    setBusy(true)
+    const resp = await fetchNui("nex:repairVehicle", { plate: v.plate }, { ok: true, engine: 100, body: 100, repairCost: 0, needsService: false })
+    setBusy(false)
+    if (resp.ok) {
+      updateVehicle(v.plate, {
+        engine: resp.engine ?? 100,
+        body: resp.body ?? 100,
+        repairCost: 0,
+        needsService: false,
+        canRepair: false,
+      })
+      if (resp.notice) flash(resp.notice)
+    } else if (resp.notice) {
+      flash(resp.notice)
+    }
   }
 
   const goInside = async () => {
@@ -78,16 +127,19 @@ export default function GarageScreen({ data, onClose, flash, toast }) {
 
   return (
     <Panel
-      icon={isImpound ? "⚠" : "▣"}
+      icon={isImpound ? <Icon name="warning" className="w-[18px] h-[18px]" /> : <Icon name="garage" className="w-[18px] h-[18px]" />}
       title={garageLabel || garageId}
       onClose={onClose}
-      footerLeft={`${filtered.length} ${t("vehicles")}`}
-      toast={toast}
+      footerLeft={
+        capacity?.max > 0
+          ? `${filtered.length} ${t("vehicles")} · ${capacity.used}/${capacity.max}`
+          : `${filtered.length} ${t("vehicles")}`
+      }
     >
       {/* Search row */}
       <div className="flex items-center gap-[10px] px-5 py-[14px] border-b border-white/[0.06] flex-shrink-0">
         <div className="flex items-center gap-[10px] flex-1 bg-white/5 border border-white/10 rounded-[10px] px-[14px] h-[42px] focus-within:border-white/30 transition-colors">
-          <span className="text-[14px] text-white/40">⌕</span>
+          <Icon name="search" className="w-4 h-4 text-white/40 flex-shrink-0" />
           <input
             value={search}
             onChange={(e) => {
@@ -98,16 +150,43 @@ export default function GarageScreen({ data, onClose, flash, toast }) {
             className="bg-transparent border-none text-white font-sans text-[13.5px] font-medium w-full"
           />
         </div>
+        {!isImpound && (
+          <Select
+            value={stateFilter}
+            onChange={(v) => {
+              setStateFilter(v)
+              setPage(0)
+            }}
+          >
+            {STATE_FILTERS.map((f) => (
+              <option key={f} value={f}>
+                {t(`filter${f.charAt(0).toUpperCase()}${f.slice(1)}`)}
+              </option>
+            ))}
+          </Select>
+        )}
         {canGoInside && !isImpound && (
           <div
             onClick={goInside}
             className="h-[42px] px-[18px] flex items-center gap-2 bg-white text-black rounded-[10px] text-[13px] font-semibold cursor-pointer whitespace-nowrap flex-shrink-0 hover:bg-white/[0.82] transition-colors"
           >
-            <span className="text-[12px]">↳</span>
+            <Icon name="arrow-enter" className="w-4 h-4" />
             <span>{t("goInside")}</span>
           </div>
         )}
       </div>
+
+      {capacity?.storeFee > 0 && !isImpound && (
+        <div className="px-5 pb-3 text-[11.5px] text-white/45 border-b border-white/[0.06] flex-shrink-0">
+          {t("garageStoreFee")}: {fmt.money(capacity.storeFee)}
+        </div>
+      )}
+
+      {vehicleClassesEnabled && garageVehicleClasses?.length > 0 && (
+        <div className="px-5 pb-3 text-[11.5px] text-white/45 border-b border-white/[0.06] flex-shrink-0">
+          {t("vehicleClasses")}: {(garageVehicleClassLabels || garageVehicleClasses).join(", ")}
+        </div>
+      )}
 
       {/* Vehicle list */}
       <div className="flex-1 overflow-y-auto min-h-0 flex flex-col">
@@ -119,26 +198,37 @@ export default function GarageScreen({ data, onClose, flash, toast }) {
             fmt={fmt}
             garageLabel={garageLabel || garageId}
             garageType={garageType}
+            vehicleType={vehicleType}
             isImpoundWhitelisted={isImpoundWhitelisted}
             transfers={transfers}
+            features={features}
             returnCost={returnCost}
             expanded={expandedPlate === v.plate}
             onToggle={() => setExpandedPlate(expandedPlate === v.plate ? null : v.plate)}
             onTakeOut={() => takeOut(v)}
             onTrack={() => track(v)}
             onTransfer={() => setTransferFor(v)}
+            onRename={() => setRenameFor(v)}
+            onShare={() => setShareFor(v)}
+            onSell={() => setSellFor(v)}
+            onPin={() => togglePin(v)}
+            onRepair={() => repair(v)}
             onReturnToOwner={() => returnToOwner(v)}
           />
         ))}
 
         {filtered.length === 0 && (
-          <div className="flex flex-col items-center gap-[10px] py-[90px] text-white/35">
-            <div className="text-[24px]">▢</div>
-            <div className="text-[13px] font-semibold">
-              {isImpound ? t("impoundNoVehicles") : t("noVehicles")}
-            </div>
-            {search && <div className="text-[12px]">{t("search")}</div>}
-          </div>
+          <EmptyState
+            icon={search.trim() ? "search" : isImpound ? "warning" : "car"}
+            title={
+              search.trim()
+                ? t("noSearchResults")
+                : isImpound
+                  ? t("impoundNoVehicles")
+                  : t("noVehicles")
+            }
+            description={search.trim() ? t("noSearchResultsHint") : isImpound ? undefined : t("noVehiclesHint")}
+          />
         )}
 
         {pages > 1 && (
@@ -162,17 +252,60 @@ export default function GarageScreen({ data, onClose, flash, toast }) {
         )}
       </div>
 
+      <RenameModal
+        vehicle={renameFor}
+        t={t}
+        onClose={() => setRenameFor(null)}
+        onSaved={(plate, patch, notice) => {
+          if (plate && patch) {
+            setRenameFor(null)
+            updateVehicle(plate, patch)
+          }
+          if (notice) flash(notice)
+        }}
+      />
+
       <TransferModal
         vehicle={transferFor}
+        garageId={garageId}
         onClose={() => setTransferFor(null)}
-        onDone={(plate, notice) => {
+        onDone={(plate, notice, meta) => {
           setTransferFor(null)
-          removeVehicle(plate)
+          if (meta?.type === "garage" && plate) {
+            updateVehicle(plate, {
+              state: meta.toGarageId === garageId ? "here" : "elsewhere",
+              location: meta.toGarageId,
+            })
+          } else if (plate) {
+            removeVehicle(plate)
+          }
           if (notice) flash(notice)
         }}
         t={t}
         fmt={fmt}
         transfers={transfers}
+      />
+
+      <ShareModal
+        vehicle={shareFor}
+        onClose={() => setShareFor(null)}
+        onDone={(notice) => {
+          setShareFor(null)
+          if (notice) flash(notice)
+        }}
+        t={t}
+      />
+
+      <SellModal
+        vehicle={sellFor}
+        onClose={() => setSellFor(null)}
+        onDone={(plate, notice) => {
+          setSellFor(null)
+          if (plate) removeVehicle(plate)
+          if (notice) flash(notice)
+        }}
+        t={t}
+        fmt={fmt}
       />
     </Panel>
   )
@@ -184,14 +317,21 @@ function VehicleRow({
   fmt,
   garageLabel,
   garageType,
+  vehicleType,
   isImpoundWhitelisted,
   transfers,
+  features,
   returnCost,
   expanded,
   onToggle,
   onTakeOut,
   onTrack,
   onTransfer,
+  onRename,
+  onShare,
+  onSell,
+  onPin,
+  onRepair,
   onReturnToOwner,
 }) {
   const impounded = v.state === "impounded"
@@ -201,7 +341,8 @@ function VehicleRow({
   const imp = v.impound || {}
   const now = Date.now()
   const impoundLocked = impounded && ((imp.availableAt || 0) > now || !imp.retrievable) && !isImpoundWhitelisted
-  const needsService = (v.engine || 0) < 30
+  const needsService = v.needsService
+  const financeBlocked = v.financeBlocked || v.financed
 
   const canTransfer =
     !impounded &&
@@ -227,8 +368,10 @@ function VehicleRow({
     primaryLabel = returnCost > 0 ? `${t("vehicleReturnAndTakeOut")} · ${fmt.money(returnCost)}` : t("vehicleReturnAndTakeOut")
     primaryAction = onTakeOut
   } else if (here) {
-    primaryLabel = t("vehicleTakeOut")
-    primaryAction = onTakeOut
+    if (!financeBlocked) {
+      primaryLabel = t("vehicleTakeOut")
+      primaryAction = onTakeOut
+    }
   } else if (elsewhere && canTransfer) {
     primaryLabel = t("vehicleTransfer")
     primaryAction = onTransfer
@@ -243,7 +386,10 @@ function VehicleRow({
           expanded ? "bg-white/[0.04]" : ""
         }`}
       >
-        <div className="w-[86px] h-[50px] rounded-lg border border-white/[0.08] thumb-stripes flex items-center justify-center flex-shrink-0 text-[20px] font-bold text-white/[0.22] overflow-hidden">
+        <div className="w-[86px] h-[50px] rounded-lg border border-white/[0.08] thumb-stripes flex items-center justify-center flex-shrink-0 text-[20px] font-bold text-white/[0.22] overflow-hidden relative">
+          {v.pinned && (
+            <span className="absolute top-1 left-1 text-[10px] text-black bg-white rounded px-1 font-bold">★</span>
+          )}
           {v.image ? (
             <img src={v.image} alt="" className="w-full h-full object-cover" onError={(e) => (e.target.style.display = "none")} />
           ) : (
@@ -257,10 +403,20 @@ function VehicleRow({
             <span className="font-mono text-[11px] font-semibold text-black bg-white rounded-[5px] px-[7px] py-[3px] whitespace-nowrap">
               {v.plate}
             </span>
+            {vehicleType === "car" && v.speedClass && (
+              <span className="text-[11px] font-bold text-white/90 border border-white/[0.22] rounded-[5px] px-[6px] py-[3px] whitespace-nowrap bg-white/[0.06]">
+                {v.speedClassLabel || v.speedClass}
+              </span>
+            )}
             {v.financed && (
               <span className="flex items-center gap-[5px] text-[12px] font-medium text-white/55 whitespace-nowrap">
                 <span className="w-[5px] h-[5px] rounded-full bg-white/55 inline-block" />
-                Active finance
+                {t("vehicleFinanced")}
+              </span>
+            )}
+            {v.sharedAccess && (
+              <span className="text-[11px] font-medium text-white/45 border border-white/[0.14] rounded-[5px] px-[6px] py-[2px] whitespace-nowrap">
+                {t("sharedVehicle")}
               </span>
             )}
             {needsService && (
@@ -288,11 +444,11 @@ function VehicleRow({
             </span>
           )}
           <motion.span
-            className="text-[11px] text-white/45 inline-block"
+            className="text-white/45 inline-flex"
             animate={{ rotate: expanded ? 180 : 0 }}
             transition={{ duration: 0.18 }}
           >
-            ▼
+            <Icon name="chevron-down" className="w-3 h-3" />
           </motion.span>
         </div>
       </div>
@@ -308,11 +464,30 @@ function VehicleRow({
             className="overflow-hidden"
           >
             <div className="px-5 pt-1 pb-[18px] flex flex-col gap-[14px]">
-              <div className="grid grid-cols-3 gap-[14px] px-4 py-[14px] bg-white/[0.03] border border-white/[0.07] rounded-[10px]">
-                <StatBar label={t("fuel")} value={v.fuel} />
-                <StatBar label={t("engine")} value={v.engine} />
-                <StatBar label={t("body")} value={v.body} />
-              </div>
+              <VehicleStatsPanel
+                fuel={v.fuel}
+                engine={v.engine}
+                body={v.body}
+                labels={{ fuel: t("fuel"), engine: t("engine"), body: t("body"), low: t("statLow") }}
+              />
+
+              {features?.mileage && v.mileage > 0 && (
+                <div className="px-4 py-3 bg-white/[0.03] border border-white/[0.07] rounded-[10px] text-[12.5px] flex items-center justify-between">
+                  <span className="text-white/55">{t("mileage")}</span>
+                  <span className="font-mono font-semibold text-white/85">{Math.round(v.mileage)} km</span>
+                </div>
+              )}
+
+              {financeBlocked && here && (
+                <div className="text-[12px] text-white/50 px-1">{t("vehicleFinancedBlocked")}</div>
+              )}
+
+              {vehicleType === "car" && v.speedClass && (
+                <div className="px-4 py-3 bg-white/[0.03] border border-white/[0.07] rounded-[10px] text-[12.5px] flex items-center justify-between">
+                  <span className="text-white/55">{t("vehicleClass")}</span>
+                  <span className="font-semibold text-white/85">{v.speedClassLabel || v.speedClass}</span>
+                </div>
+              )}
 
               {impounded && (
                 <div className="flex flex-col gap-2 px-4 py-3 bg-white/[0.03] border border-white/[0.07] rounded-[10px] text-[12.5px]">
@@ -346,11 +521,36 @@ function VehicleRow({
                     {primaryLabel}
                   </PrimaryButton>
                 )}
-                {out && <OutlineButton onClick={onTrack}>{t("track") !== "track" ? t("track") : "Track"}</OutlineButton>}
+                {out && features?.track && <OutlineButton onClick={onTrack}>{t("track")}</OutlineButton>}
+                {v.canRepair && features?.repair && (
+                  <OutlineButton onClick={onRepair}>
+                    {t("repairVehicle")} · {fmt.money(v.repairCost)}
+                  </OutlineButton>
+                )}
                 <div className="flex-1" />
+                {v.canPin && features?.pins && (
+                  <OutlineButton muted onClick={onPin}>
+                    {v.pinned ? t("unpinVehicle") : t("pinVehicle")}
+                  </OutlineButton>
+                )}
                 {canTransfer && !elsewhere && (
                   <OutlineButton muted onClick={onTransfer}>
                     {t("vehicleTransfer")}…
+                  </OutlineButton>
+                )}
+                {v.canShare && features?.share && (
+                  <OutlineButton muted onClick={onShare}>
+                    {t("shareVehicle")}…
+                  </OutlineButton>
+                )}
+                {v.canSell && features?.sell && here && (
+                  <OutlineButton muted onClick={onSell}>
+                    {t("sellVehicle")}…
+                  </OutlineButton>
+                )}
+                {v.canRename && (
+                  <OutlineButton muted onClick={onRename}>
+                    {t("renameVehicle")}
                   </OutlineButton>
                 )}
                 {impounded && isImpoundWhitelisted && (
@@ -367,7 +567,81 @@ function VehicleRow({
   )
 }
 
-function TransferModal({ vehicle, onClose, onDone, t, fmt, transfers }) {
+function RenameModal({ vehicle, t, onClose, onSaved }) {
+  const [nickname, setNickname] = useState("")
+  const [busy, setBusy] = useState(false)
+
+  React.useEffect(() => {
+    if (vehicle) setNickname(vehicle.nickname || "")
+  }, [vehicle])
+
+  const save = async () => {
+    if (!vehicle || busy) return
+    setBusy(true)
+    const resp = await fetchNui(
+      "nex:renameVehicle",
+      { plate: vehicle.plate, nickname: nickname.trim() },
+      {
+        ok: true,
+        name: nickname.trim() || vehicle.defaultName || vehicle.name,
+        nickname: nickname.trim() || null,
+        defaultName: vehicle.defaultName,
+        notice: t("vehicleRenamedSuccess"),
+      }
+    )
+    setBusy(false)
+    if (resp.ok) {
+      onSaved(vehicle.plate, {
+        name: resp.name,
+        nickname: resp.nickname || null,
+        defaultName: resp.defaultName || vehicle.defaultName,
+      }, resp.notice)
+    } else if (resp.notice) {
+      onSaved(null, null, resp.notice)
+    }
+  }
+
+  return (
+    <Modal
+      open={!!vehicle}
+      onClose={onClose}
+      title={t("renameVehicle")}
+      footer={
+        <>
+          <PrimaryButton onClick={save} className={busy ? "opacity-40 pointer-events-none" : ""}>
+            {t("save")}
+          </PrimaryButton>
+          <OutlineButton muted onClick={onClose}>
+            {t("no")}
+          </OutlineButton>
+        </>
+      }
+    >
+      {vehicle && (
+        <>
+          <Field label={t("vehiclePlate")}>
+            <div className="h-[42px] flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[9px] font-mono text-[13px] font-semibold text-white/85">
+              {vehicle.plate}
+            </div>
+          </Field>
+
+          <Field label={t("vehicleNickname")}>
+            <TextInput
+              value={nickname}
+              onChange={setNickname}
+              placeholder={vehicle.defaultName || vehicle.name}
+              onKeyDown={(e) => e.key === "Enter" && save()}
+            />
+          </Field>
+
+          <div className="text-[12px] text-white/45 leading-relaxed">{t("renameVehicleHint")}</div>
+        </>
+      )}
+    </Modal>
+  )
+}
+
+function TransferModal({ vehicle, garageId, onClose, onDone, t, fmt, transfers }) {
   const [tab, setTab] = useState("garage")
   const [options, setOptions] = useState(null)
   const [target, setTarget] = useState("")
@@ -382,8 +656,14 @@ function TransferModal({ vehicle, onClose, onDone, t, fmt, transfers }) {
       setTab(transfers?.betweenGarages ? "garage" : "player")
       return
     }
-    fetchNui("nex:getTransferOptions", { plate: vehicle.plate }, mockTransferOptions).then(setOptions)
-  }, [vehicle])
+    fetchNui("nex:getTransferOptions", { plate: vehicle.plate }, mockTransferOptions).then((opts) => {
+      setOptions(opts)
+      if (vehicle.state === "elsewhere" && garageId) {
+        const canSendHere = (opts?.garages || []).some((g) => g.id === garageId && !g.current)
+        if (canSendHere) setTarget(garageId)
+      }
+    })
+  }, [vehicle, garageId, transfers?.betweenGarages])
 
   const confirm = async () => {
     if (!target || busy) return
@@ -393,8 +673,15 @@ function TransferModal({ vehicle, onClose, onDone, t, fmt, transfers }) {
       tab === "garage" ? { plate: vehicle.plate, toGarageId: target } : { plate: vehicle.plate, targetId: Number(target) }
     const resp = await fetchNui(cb, body, { ok: true, notice: t("vehicleTransferSuccessGeneral") })
     setBusy(false)
-    if (resp.ok) onDone(vehicle.plate, resp.notice)
-    else if (resp.notice) onDone(null, resp.notice)
+    if (resp.ok) {
+      onDone(
+        vehicle.plate,
+        resp.notice,
+        tab === "garage" ? { type: "garage", toGarageId: target } : { type: "player" }
+      )
+    } else if (resp.notice) {
+      onDone(null, resp.notice)
+    }
   }
 
   const garages = (options?.garages || []).filter((g) => !g.current)
@@ -470,6 +757,142 @@ function TransferModal({ vehicle, onClose, onDone, t, fmt, transfers }) {
           ) : (
             <div className="text-[12.5px] text-white/45 text-center py-2">{t("noPlayersOnline")}</div>
           )}
+        </>
+      )}
+    </Modal>
+  )
+}
+
+function ShareModal({ vehicle, onClose, onDone, t }) {
+  const [options, setOptions] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  React.useEffect(() => {
+    if (!vehicle) {
+      setOptions(null)
+      return
+    }
+    fetchNui("nex:getShareOptions", { plate: vehicle.plate }, { players: [], shared: [] }).then(setOptions)
+  }, [vehicle])
+
+  const toggleShare = async (identifier, add) => {
+    if (!vehicle || busy) return
+    setBusy(true)
+    const resp = await fetchNui(
+      "nex:updateVehicleShare",
+      { plate: vehicle.plate, identifier, add },
+      { ok: true, shared: add ? [...(options?.shared || []), identifier] : (options?.shared || []).filter((id) => id !== identifier) }
+    )
+    setBusy(false)
+    if (resp.ok) {
+      setOptions((prev) => ({ ...prev, shared: resp.shared || [] }))
+    } else if (resp.notice) {
+      onDone(resp.notice)
+    }
+  }
+
+  const players = options?.players || []
+  const shared = new Set(options?.shared || [])
+
+  return (
+    <Modal
+      open={!!vehicle}
+      onClose={onClose}
+      title={t("shareVehicle")}
+      footer={
+        <OutlineButton muted onClick={onClose}>
+          {t("no")}
+        </OutlineButton>
+      }
+    >
+      {vehicle && (
+        <div className="flex flex-col gap-3">
+          <div className="text-[12.5px] text-white/55">{vehicle.plate}</div>
+          {players.length === 0 ? (
+            <div className="text-[12.5px] text-white/45 text-center py-2">{t("noPlayersOnline")}</div>
+          ) : (
+            players.map((p) => (
+              <div key={p.id} className="flex items-center justify-between gap-3 py-2 border-b border-white/5">
+                <span className="text-[13px]">{p.name || `ID ${p.id}`}</span>
+                <OutlineButton
+                  onClick={() => toggleShare(p.identifier, !shared.has(p.identifier))}
+                  className={busy ? "opacity-40 pointer-events-none" : ""}
+                >
+                  {shared.has(p.identifier) ? t("removeShare") : t("addShare")}
+                </OutlineButton>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </Modal>
+  )
+}
+
+function SellModal({ vehicle, onClose, onDone, t, fmt }) {
+  const [targetId, setTargetId] = useState("")
+  const [price, setPrice] = useState("")
+  const [players, setPlayers] = useState([])
+  const [busy, setBusy] = useState(false)
+
+  React.useEffect(() => {
+    if (!vehicle) {
+      setTargetId("")
+      setPrice("")
+      return
+    }
+    fetchNui("nex:getShareOptions", { plate: vehicle.plate }, { players: [] }).then((opts) => setPlayers(opts.players || []))
+  }, [vehicle])
+
+  const confirm = async () => {
+    if (!vehicle || busy || !targetId || !price) return
+    setBusy(true)
+    const resp = await fetchNui(
+      "nex:sellVehicle",
+      { plate: vehicle.plate, targetId: Number(targetId), price: Number(price) },
+      { ok: true, notice: t("vehicleSoldSuccess") }
+    )
+    setBusy(false)
+    if (resp.ok) onDone(vehicle.plate, resp.notice)
+    else if (resp.notice) onDone(null, resp.notice)
+  }
+
+  return (
+    <Modal
+      open={!!vehicle}
+      onClose={onClose}
+      title={t("sellVehicle")}
+      footer={
+        <>
+          <PrimaryButton onClick={confirm} className={!targetId || !price || busy ? "opacity-40 pointer-events-none" : ""}>
+            {t("sellVehicle")}
+          </PrimaryButton>
+          <OutlineButton muted onClick={onClose}>
+            {t("no")}
+          </OutlineButton>
+        </>
+      }
+    >
+      {vehicle && (
+        <>
+          <Field label={t("vehiclePlate")}>
+            <div className="h-[42px] flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[9px] font-mono text-[13px] font-semibold text-white/85">
+              {vehicle.plate}
+            </div>
+          </Field>
+          <Field label={t("player")}>
+            <Select value={targetId} onChange={setTargetId}>
+              <option value="">—</option>
+              {players.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name ? `${p.name} (${p.id})` : `ID ${p.id}`}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={t("sellPrice")}>
+            <TextInput value={price} onChange={setPrice} placeholder="0" />
+          </Field>
         </>
       )}
     </Modal>

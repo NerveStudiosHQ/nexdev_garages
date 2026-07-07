@@ -7,6 +7,7 @@
     spawn        vector4 or { vector4, ... }   vehicle spawn point(s)
     distance     number    interaction radius
     type         "car" | "air" | "sea"
+    vehicleClasses { "D", "C" }   optional speed tiers (fInitialDriveMaxFlatVel); omit for all classes
     job / gang   { "name", ... }   (job, gang and impound garages)
     blip         { id, color, scale } — omit to use the section default
     hideBlip     boolean
@@ -37,6 +38,8 @@ Nex.Config.PublicGarages = {
   uniqueBlips = false,     -- append the garage name to each blip
   uniqueLocations = true,  -- vehicles are only retrievable from the garage they're parked at
   interiors = true,        -- walk-in showroom ("Go inside")
+  -- Optional: default speed classes for every public car garage (individual locations can override)
+  -- vehicleClasses = { "C", "D" },
 
   locations = {
     -- If you rename Legion Square, also change the `garage_id` default in your vehicles table
@@ -269,6 +272,9 @@ Nex.Config.Impound.locations = {
 
 -- ── Garage interior (the walk-in showroom) ───────────────────────────────────
 Nex.Config.Interior = {
+  -- IPL for the 10-car import garage shell (required for vehicles to appear inside)
+  ipl = "imp_impexp_interior_placement_interior_1_impexp_intwaremed_milo_",
+  interiorProps = { "branded_style_set", "car_floor_hatch" },
   entrance = vector4(227.96, -1003.06, -99.0, 0.0),
   cutscene = {
     from = vector4(227.96, -977.81, -98.99, 0.0),

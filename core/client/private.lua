@@ -14,6 +14,11 @@ end)
 ---@param isUpdate boolean
 ---@param cb function
 function PrivGarageSave(body, isUpdate, cb)
+  local name = tostring(body.name or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if not Nex.Bridge.Client.RejectFilteredText(name ~= "" and name or nil, cb) then
+    return
+  end
+
   local coords = body.coords
   if coords == "current" or not coords then
     local pedCoords = GetEntityCoords(cache.ped)
@@ -33,6 +38,8 @@ function PrivGarageSave(body, isUpdate, cb)
     coords = coords,
     owners = body.owners or {}
   })
+
+  if Nex.Bridge.Client.FinishNuiIfFiltered(resp, cb) then return end
 
   cb(resp or { ok = false })
 end

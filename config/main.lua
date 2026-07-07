@@ -10,6 +10,7 @@
 
   The config is split per domain:
     config/main.lua             this file — locale, framework, misc toggles
+    config/word-filter.lua      blocked words for nicknames, impound reasons, etc.
     config/integrations.lua     fuel / keys / notify / target / banking hooks
     config/controls.lua         key binds & interaction prompts
     config/vehicles.lua         spawning, retrieval fees, transfers, labels

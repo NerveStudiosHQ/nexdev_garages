@@ -34,17 +34,18 @@ Single source of truth between `core/client/app.lua` and the React app.
 ```
 {
   plate, name, model,            // name = nickname or label
+  defaultName, nickname?, canRename: boolean,
   fuel: 0-100, engine: 0-100, body: 0-100,   // engine/body scaled from 0-1000 by client
   state: "here" | "elsewhere" | "out" | "impounded",
   location: string,              // garage label or impound name
   impound: false | { by, reason, fee, retrievable, availableAt (unix ms | 0), canRelease },
   canTransfer: boolean,
-  image: string | false          // remote URL from Config.VehicleImages (false -> monogram placeholder)
+  image: string | false          // remote URL from VehicleImageLinks / VehicleImages (false -> monogram placeholder)
 }
 ```
 
 ### SpawnerVehicle
-`{ index, model, name, plate|false, minJobGrade, locked: boolean, livery, extras, hasSetupMenu: boolean }`
+`{ index, model, name, plate|false, minJobGrade, locked: boolean, livery, extras, hasSetupMenu: boolean, image: string|false }`
 
 ## UI → Lua (RegisterNUICallback; POST json, respond json)
 
@@ -54,9 +55,10 @@ Single source of truth between `core/client/app.lua` and the React app.
 | `nex:takeOut` | `{ plate }` | `{ ok, notice? }` — handles here / return&drive / impound-release fee server-side |
 | `nex:track` | `{ plate }` | `{ ok }` sets waypoint blip |
 | `nex:goInside` | `{}` | `{ ok }` closes UI + starts interior enter |
-| `nex:getTransferOptions` | `{ plate }` | `{ garages: [{id,label,current}], players: [{id,name}] }` |
+| `nex:getTransferOptions` | `{ plate }` | `{ garages: [{id,label,current}], players: [{id,name}] }` — `current` = vehicle already stored at that garage |
 | `nex:transferGarage` | `{ plate, toGarageId }` | `{ ok, notice? }` |
 | `nex:transferPlayer` | `{ plate, targetId }` | `{ ok, notice? }` |
+| `nex:renameVehicle` | `{ plate, nickname }` | `{ ok, name?, nickname?, defaultName?, notice? }` — personal vehicles only; empty nickname clears custom name |
 | `nex:spawnJobVehicle` | `{ index, livery?, extras? }` | `{ ok }` |
 | `nex:getVehicleSetup` | `{ index }` | `{ liveries: n, extras: number[] }` (client probes model) |
 | `nex:impoundConfirm` | `{ plate, lot, reason, retrievable, timeHours, fee }` | `{ ok }` (police `iv` flow) |

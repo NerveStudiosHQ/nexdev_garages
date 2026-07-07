@@ -14,6 +14,11 @@ local function q(sql)
   return sql
 end
 
+-- QBCore / Qbox also track garaged vs out in a legacy `state` column (0 = out, 1 = garaged, 2 = impound)
+local function syncsLegacyStateColumn()
+  return Nex.Config.Framework == "QBCore" or Nex.Config.Framework == "Qbox"
+end
+
 --
 -- Reads
 --
@@ -24,6 +29,27 @@ function Nex.DB.GetPlayerVehicles(identifier)
     q("SELECT * FROM @table WHERE @id = ? AND job_vehicle = 0 AND gang_vehicle = 0"),
     { identifier }
   ) or {}
+end
+
+---@param identifier string
+function Nex.DB.GetSharedVehicles(identifier)
+  local rows = MySQL.query.await(
+    q("SELECT * FROM @table WHERE job_vehicle = 0 AND gang_vehicle = 0 AND garage_shared IS NOT NULL AND garage_shared != '' AND garage_shared != '[]'")
+  ) or {}
+
+  local shared = {}
+  for _, row in ipairs(rows) do
+    if row[Nex.Bridge.PlayerIdentifier] ~= identifier and Nex.Features and Nex.Features.GetSharedList then
+      for _, sharedId in ipairs(Nex.Features.GetSharedList(row)) do
+        if sharedId == identifier then
+          shared[#shared + 1] = row
+          break
+        end
+      end
+    end
+  end
+
+  return shared
 end
 
 ---@param jobName string
@@ -95,18 +121,29 @@ end
 -- (own identifier, job name, gang name — job/gang vehicles use those in the id column)
 ---@param plate string
 ---@param garageId string
----@param stats { fuel: number, body: number, engine: number, damage: string }
+---@param stats { fuel: number, body: number, engine: number, damage: string, mileage?: number }
 ---@param identifiers string[]
 function Nex.DB.StoreVehicle(plate, garageId, stats, identifiers)
-  return MySQL.update.await(
-    q("UPDATE @table SET in_garage = 1, garage_id = ?, fuel = ?, body = ?, engine = ?, damage = ? WHERE @id IN (?) AND plate = ?"),
-    { garageId, stats.fuel, stats.body, stats.engine, stats.damage or "", identifiers, plate }
-  )
+  local sql = "UPDATE @table SET in_garage = 1, garage_id = ?, fuel = ?, body = ?, engine = ?, damage = ?, left_out_at = 0"
+  if stats.mileage then sql = sql .. ", garage_mileage = ?" end
+  if syncsLegacyStateColumn() then sql = sql .. ", state = 1" end
+  sql = sql .. " WHERE @id IN (?) AND plate = ?"
+
+  local params = { garageId, stats.fuel, stats.body, stats.engine, stats.damage or "" }
+  if stats.mileage then params[#params + 1] = stats.mileage end
+  params[#params + 1] = identifiers
+  params[#params + 1] = plate
+
+  return MySQL.update.await(q(sql), params)
 end
 
 ---@param plate string
 function Nex.DB.SetInGarage(plate)
-  return MySQL.update.await(q("UPDATE @table SET in_garage = 1 WHERE plate = ?"), { plate })
+  local sql = "UPDATE @table SET in_garage = 1, left_out_at = 0"
+  if syncsLegacyStateColumn() then sql = sql .. ", state = 1" end
+  sql = sql .. " WHERE plate = ?"
+
+  return MySQL.update.await(q(sql), { plate })
 end
 
 ---@param plate string
@@ -115,13 +152,35 @@ function Nex.DB.UpdateProps(plate, propsJson)
   return MySQL.update.await(q("UPDATE @table SET @props = ? WHERE plate = ?"), { propsJson, plate })
 end
 
+---@param plate string
+---@param nickname string
+---@return integer|false
+function Nex.DB.UpdateNickname(plate, nickname)
+  if nickname and nickname ~= "" and Nex.ContainsBlacklistedWord(nickname) then
+    return false
+  end
+
+  return MySQL.update.await(q("UPDATE @table SET nickname = ? WHERE plate = ?"), { nickname, plate })
+end
+
+---@param plate string
+---@return table[]
+function Nex.DB.GetGarageVehiclesByPlate(plate)
+  local col = Nex.Bridge.GetPlayerIdentColumn()
+  return dbSelect(
+    "SELECT *, " .. col .. " AS player_ident FROM player_vehicles WHERE plate = ? ORDER BY id ASC",
+    { plate }
+  ) or {}
+end
+
 ---@param identifier string
 ---@param plate string
 function Nex.DB.DriveOut(identifier, plate)
-  return MySQL.update.await(
-    q("UPDATE @table SET in_garage = 0 WHERE @id = ? AND plate = ?"),
-    { identifier, plate }
-  )
+  local sql = "UPDATE @table SET in_garage = 0, left_out_at = ?"
+  if syncsLegacyStateColumn() then sql = sql .. ", state = 0" end
+  sql = sql .. " WHERE @id = ? AND plate = ?"
+
+  return MySQL.update.await(q(sql), { os.time(), identifier, plate })
 end
 
 ---@param garageId string
@@ -160,8 +219,12 @@ end
 ---@param lot string impound garage id
 ---@param stats { fuel: number, body: number, engine: number, damage: string }
 function Nex.DB.ImpoundVehicle(plate, retrievable, dataJson, lot, stats)
+  local sql = "UPDATE @table SET impound = 1, impound_retrievable = ?, impound_data = ?, garage_id = ?, fuel = ?, body = ?, engine = ?, damage = ?"
+  if syncsLegacyStateColumn() then sql = sql .. ", state = 2" end
+  sql = sql .. " WHERE plate = ?"
+
   return MySQL.update.await(
-    q("UPDATE @table SET impound = 1, impound_retrievable = ?, impound_data = ?, garage_id = ?, fuel = ?, body = ?, engine = ?, damage = ? WHERE plate = ?"),
+    q(sql),
     { retrievable and 1 or 0, dataJson, lot, stats.fuel, stats.body, stats.engine, stats.damage or "", plate }
   )
 end
@@ -170,10 +233,13 @@ end
 ---@param garageId string destination garage
 ---@param inGarage boolean
 function Nex.DB.ImpoundReturnToGarage(plate, garageId, inGarage)
-  return MySQL.update.await(
-    q("UPDATE @table SET impound = 0, impound_data = '', garage_id = ?, in_garage = ? WHERE plate = ?"),
-    { garageId, inGarage and 1 or 0, plate }
-  )
+  local sql = "UPDATE @table SET impound = 0, impound_data = '', garage_id = ?, in_garage = ?"
+  if syncsLegacyStateColumn() then
+    sql = sql .. (inGarage and ", state = 1" or ", state = 0")
+  end
+  sql = sql .. " WHERE plate = ?"
+
+  return MySQL.update.await(q(sql), { garageId, inGarage and 1 or 0, plate })
 end
 
 ---@param jobName string
@@ -214,15 +280,56 @@ end
 -- Row helpers
 --
 
+---@param row table
+---@return string
+function Nex.DB.RowGarageId(row)
+  if not row then return "" end
+  return row.garage_id or row.garage or ""
+end
+
+---@param row table
+---@return boolean
+function Nex.DB.IsVehicleStored(row)
+  if not row then return false end
+  if row.impound == 1 or row.impound == true then return false end
+
+  -- nex_garages uses in_garage; it wins over the legacy QB/Qbox state column
+  if row.in_garage == 1 or row.in_garage == true then return true end
+  if row.in_garage == 0 or row.in_garage == false then return false end
+
+  -- Legacy `state` column when in_garage is unset (ignore UI strings like "here"/"out")
+  local state = row.state
+  if type(state) == "number" then
+    return state == 1
+  end
+  if type(state) == "string" then
+    local numeric = tonumber(state)
+    if numeric then return numeric == 1 end
+    if state == "garaged" then return true end
+  end
+
+  return false
+end
+
+---@param row table
+---@param garageId string
+---@param uniqueLocations boolean
+---@return boolean
+function Nex.DB.IsVehicleParkedAtGarage(row, garageId, uniqueLocations)
+  if not Nex.DB.IsVehicleStored(row) then return false end
+  if uniqueLocations == false then return true end
+  return Nex.DB.RowGarageId(row) == garageId
+end
+
 -- UI state for a row viewed from a given garage
 ---@param row table
 ---@param garageId string
 ---@param uniqueLocations boolean
 ---@return "here"|"elsewhere"|"out"|"impounded"
 function Nex.DB.RowState(row, garageId, uniqueLocations)
-  if row.impound == 1 then return "impounded" end
-  if row.in_garage == 0 or row.in_garage == false then return "out" end
-  if row.garage_id == garageId or uniqueLocations == false then return "here" end
+  if row.impound == 1 or row.impound == true then return "impounded" end
+  if not Nex.DB.IsVehicleStored(row) then return "out" end
+  if Nex.DB.RowGarageId(row) == garageId or uniqueLocations == false then return "here" end
   return "elsewhere"
 end
 
