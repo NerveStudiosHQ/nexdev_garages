@@ -64,13 +64,14 @@ function ApplyVehicleStats(vehicle, row, props)
   Nex.Bridge.Client.VehicleSetFuel(vehicle, fuel)
 
   if Nex.Config.Spawning.saveDamage then
+    -- The engine/body columns are authoritative — the UI shows them and the
+    -- repair feature resets them. Health baked into the stored props is only
+    -- a fallback for rows where the columns were never written.
+    local propsData = props or decodeRowProps(row)
     local engine = tonumber(row.engine)
     local body = tonumber(row.body)
-    local propsData = props or decodeRowProps(row)
-    if propsData then
-      if propsData.engineHealth ~= nil then engine = propsData.engineHealth end
-      if propsData.bodyHealth ~= nil then body = propsData.bodyHealth end
-    end
+    if engine == nil and propsData and propsData.engineHealth ~= nil then engine = propsData.engineHealth end
+    if body == nil and propsData and propsData.bodyHealth ~= nil then body = propsData.bodyHealth end
 
     if engine then SetVehicleEngineHealth(vehicle, HealthToGameValue(engine) + 0.0) end
     if body then

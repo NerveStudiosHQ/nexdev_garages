@@ -202,8 +202,38 @@ end
 
 ---@param plate string
 function Nex.Features.RepairVehicleRow(plate)
+  plate = trimPlate(plate)
+
   MySQL.update.await(
     ([[UPDATE %s SET engine = 1000, body = 1000, damage = '' WHERE plate = ?]]):format(Nex.Bridge.VehiclesTable),
-    { trimPlate(plate) }
+    { plate }
   )
+
+  -- The stored properties JSON bakes the damage in too (health values plus
+  -- smashed windows / burst tyres / broken doors) and is re-applied wholesale
+  -- on takeout — reset it as well or the vehicle spawns damaged anyway.
+  local row = Nex.DB.GetVehicleByPlate(plate)
+  local props = row and row[Nex.Bridge.VehProps]
+  if type(props) == "string" and props ~= "" then
+    local ok, decoded = pcall(json.decode, props)
+    if ok and type(decoded) == "table" then
+      decoded.engineHealth = 1000.0
+      decoded.bodyHealth = 1000.0
+      decoded.tankHealth = 1000.0
+      -- damage lists across the QB / ox_lib / ESX property formats
+      decoded.doorStatus = nil
+      decoded.windowStatus = nil
+      decoded.tireHealth = nil
+      decoded.tireBurstState = nil
+      decoded.tireBurstCompletely = nil
+      decoded.doors = nil
+      decoded.windows = nil
+      decoded.tyres = nil
+      decoded.doorsBroken = nil
+      decoded.windowsBroken = nil
+      decoded.tyreBurstState = nil
+      decoded.tyreBurstCompletely = nil
+      Nex.DB.UpdateProps(plate, json.encode(decoded))
+    end
+  end
 end
