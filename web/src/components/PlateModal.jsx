@@ -42,7 +42,7 @@ export default function PlateModal({ open, data, onClose, flash }) {
       }
     >
       <Field label={t("vehiclePlate")}>
-        <div className="h-[42px] flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[9px] font-mono text-[13px] font-semibold text-white/85">
+        <div className="h-10 flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[10px] font-mono text-[13px] font-semibold text-white/85">
           {data.plate}
         </div>
       </Field>

@@ -1,7 +1,19 @@
 import React, { useMemo, useState } from "react"
 import { fetchNui } from "../lib/nui"
 import { makeT } from "../lib/format"
-import { Panel, PrimaryButton, OutlineButton, Modal, Field, TextInput, Select, CloseButton, EmptyState } from "./ui"
+import {
+  Panel,
+  PrimaryButton,
+  OutlineButton,
+  ActionGroup,
+  GroupButton,
+  Modal,
+  Field,
+  TextInput,
+  Select,
+  CloseButton,
+  EmptyState,
+} from "./ui"
 import { Icon } from "./icons"
 
 /** /privategarages admin UI: list, create, edit, delete private garages. */
@@ -36,7 +48,7 @@ export default function PrivateGaragesScreen({ data, onClose, flash }) {
   return (
     <Panel icon={<Icon name="home" className="w-[18px] h-[18px]" />} title={t("createPrivateGarage")} onClose={onClose} footerLeft={`${filtered.length}`}>
       <div className="flex items-center gap-[10px] px-5 py-[14px] border-b border-white/[0.06] flex-shrink-0">
-        <div className="flex items-center gap-[10px] flex-1 bg-white/5 border border-white/10 rounded-[10px] px-[14px] h-[42px] focus-within:border-white/30 transition-colors">
+        <div className="flex items-center gap-[10px] flex-1 bg-white/5 border border-white/10 rounded-[10px] px-[14px] h-10 focus-within:border-white/30 transition-colors">
           <Icon name="search" className="w-4 h-4 text-white/40 flex-shrink-0" />
           <input
             value={search}
@@ -45,13 +57,10 @@ export default function PrivateGaragesScreen({ data, onClose, flash }) {
             className="bg-transparent border-none text-white font-sans text-[13.5px] font-medium w-full"
           />
         </div>
-        <div
-          onClick={() => setEditing("new")}
-          className="h-[42px] px-[18px] flex items-center gap-2 bg-white text-black rounded-[10px] text-[13px] font-semibold cursor-pointer whitespace-nowrap flex-shrink-0 hover:bg-white/[0.82] transition-colors"
-        >
+        <PrimaryButton onClick={() => setEditing("new")} className="flex-shrink-0">
           <Icon name="plus" className="w-4 h-4" />
           <span>{t("createPrivateGarage")}</span>
-        </div>
+        </PrimaryButton>
       </div>
 
       <div className="flex-1 overflow-y-auto min-h-0 flex flex-col">
@@ -71,10 +80,10 @@ export default function PrivateGaragesScreen({ data, onClose, flash }) {
                 <span>{t(g.type || "car")}</span>
               </div>
             </div>
-            <OutlineButton onClick={() => setEditing(g)}>{t("edit")}</OutlineButton>
-            <OutlineButton muted onClick={() => setConfirmDelete(g)}>
-              {t("delete")}
-            </OutlineButton>
+            <ActionGroup className="h-9 flex-shrink-0">
+              <GroupButton onClick={() => setEditing(g)}>{t("edit")}</GroupButton>
+              <GroupButton onClick={() => setConfirmDelete(g)}>{t("delete")}</GroupButton>
+            </ActionGroup>
           </div>
         ))}
 
@@ -203,7 +212,7 @@ function EditModal({ garage, t, players, onClose, onSaved }) {
 
       <Field label={t("location")}>
         <div className="flex items-center gap-2">
-          <div className="flex-1 h-[42px] flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[9px] font-mono text-[12px] text-white/70">
+          <div className="flex-1 h-10 flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[10px] font-mono text-[12px] text-white/70">
             {coords ? `${coords.x.toFixed(1)}, ${coords.y.toFixed(1)}, ${coords.z.toFixed(1)} @ ${coords.h.toFixed(0)}°` : "—"}
           </div>
           <OutlineButton onClick={getCoords}>{t("getCurrentCoords")}</OutlineButton>

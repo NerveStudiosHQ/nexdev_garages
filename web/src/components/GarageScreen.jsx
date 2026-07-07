@@ -2,7 +2,20 @@ import React, { useMemo, useState } from "react"
 import { motion, AnimatePresence } from "motion/react"
 import { fetchNui } from "../lib/nui"
 import { makeFormatters, makeT, initials } from "../lib/format"
-import { Panel, PrimaryButton, OutlineButton, VehicleStatsPanel, Modal, Select, EmptyState, Field, TextInput } from "./ui"
+import {
+  Panel,
+  PrimaryButton,
+  OutlineButton,
+  ActionGroup,
+  GroupButton,
+  VehicleStatsPanel,
+  DetailRow,
+  Modal,
+  Select,
+  EmptyState,
+  Field,
+  TextInput,
+} from "./ui"
 import { Icon } from "./icons"
 import { mockTransferOptions } from "../lib/mock"
 
@@ -44,6 +57,8 @@ export default function GarageScreen({ data, onClose, flash }) {
   const [busy, setBusy] = useState(false)
 
   const isImpound = garageType === "impound"
+  const showStoreFee = capacity?.storeFee > 0 && !isImpound
+  const showClassInfo = vehicleClassesEnabled && garageVehicleClasses?.length > 0
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -138,7 +153,7 @@ export default function GarageScreen({ data, onClose, flash }) {
     >
       {/* Search row */}
       <div className="flex items-center gap-[10px] px-5 py-[14px] border-b border-white/[0.06] flex-shrink-0">
-        <div className="flex items-center gap-[10px] flex-1 bg-white/5 border border-white/10 rounded-[10px] px-[14px] h-[42px] focus-within:border-white/30 transition-colors">
+        <div className="flex items-center gap-[10px] flex-1 bg-white/5 border border-white/10 rounded-[10px] px-[14px] h-10 focus-within:border-white/30 transition-colors">
           <Icon name="search" className="w-4 h-4 text-white/40 flex-shrink-0" />
           <input
             value={search}
@@ -152,6 +167,7 @@ export default function GarageScreen({ data, onClose, flash }) {
         </div>
         {!isImpound && (
           <Select
+            className="w-[150px] flex-shrink-0"
             value={stateFilter}
             onChange={(v) => {
               setStateFilter(v)
@@ -166,25 +182,29 @@ export default function GarageScreen({ data, onClose, flash }) {
           </Select>
         )}
         {canGoInside && !isImpound && (
-          <div
-            onClick={goInside}
-            className="h-[42px] px-[18px] flex items-center gap-2 bg-white text-black rounded-[10px] text-[13px] font-semibold cursor-pointer whitespace-nowrap flex-shrink-0 hover:bg-white/[0.82] transition-colors"
-          >
+          <PrimaryButton onClick={goInside} className="flex-shrink-0">
             <Icon name="arrow-enter" className="w-4 h-4" />
             <span>{t("goInside")}</span>
-          </div>
+          </PrimaryButton>
         )}
       </div>
 
-      {capacity?.storeFee > 0 && !isImpound && (
-        <div className="px-5 pb-3 text-[11.5px] text-white/45 border-b border-white/[0.06] flex-shrink-0">
-          {t("garageStoreFee")}: {fmt.money(capacity.storeFee)}
-        </div>
-      )}
-
-      {vehicleClassesEnabled && garageVehicleClasses?.length > 0 && (
-        <div className="px-5 pb-3 text-[11.5px] text-white/45 border-b border-white/[0.06] flex-shrink-0">
-          {t("vehicleClasses")}: {(garageVehicleClassLabels || garageVehicleClasses).join(", ")}
+      {(showStoreFee || showClassInfo) && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 py-[9px] border-b border-white/[0.06] bg-white/[0.015] text-[11.5px] text-white/45 flex-shrink-0">
+          {showStoreFee && (
+            <span>
+              {t("garageStoreFee")}: <span className="font-medium text-white/70">{fmt.money(capacity.storeFee)}</span>
+            </span>
+          )}
+          {showStoreFee && showClassInfo && <span className="text-white/25">·</span>}
+          {showClassInfo && (
+            <span>
+              {t("vehicleClasses")}:{" "}
+              <span className="font-medium text-white/70">
+                {(garageVehicleClassLabels || garageVehicleClasses).join(", ")}
+              </span>
+            </span>
+          )}
         </div>
       )}
 
@@ -377,6 +397,16 @@ function VehicleRow({
     primaryAction = onTransfer
   }
 
+  // Management actions render as one joined ActionGroup instead of loose pills.
+  const secondaryActions = [
+    v.canPin && features?.pins && { key: "pin", label: v.pinned ? t("unpinVehicle") : t("pinVehicle"), onClick: onPin },
+    canTransfer && !elsewhere && { key: "transfer", label: `${t("vehicleTransfer")}…`, onClick: onTransfer },
+    v.canShare && features?.share && { key: "share", label: `${t("shareVehicle")}…`, onClick: onShare },
+    v.canSell && features?.sell && here && { key: "sell", label: `${t("sellVehicle")}…`, onClick: onSell },
+    v.canRename && { key: "rename", label: t("renameVehicle"), onClick: onRename },
+    impounded && isImpoundWhitelisted && { key: "return", label: t("vehicleReturnToOwnersGarage"), onClick: onReturnToOwner },
+  ].filter(Boolean)
+
   return (
     <div className="border-b border-white/5 flex-shrink-0">
       {/* Row */}
@@ -388,7 +418,9 @@ function VehicleRow({
       >
         <div className="w-[86px] h-[50px] rounded-lg border border-white/[0.08] thumb-stripes flex items-center justify-center flex-shrink-0 text-[20px] font-bold text-white/[0.22] overflow-hidden relative">
           {v.pinned && (
-            <span className="absolute top-1 left-1 text-[10px] text-black bg-white rounded px-1 font-bold">★</span>
+            <span className="absolute top-1 left-1 text-black bg-white rounded-[4px] p-[3px]">
+              <Icon name="star" className="w-[9px] h-[9px] fill-current" strokeWidth={1.5} />
+            </span>
           )}
           {v.image ? (
             <img src={v.image} alt="" className="w-full h-full object-cover" onError={(e) => (e.target.style.display = "none")} />
@@ -399,28 +431,28 @@ function VehicleRow({
 
         <div className="flex flex-col gap-[7px] flex-1 min-w-0">
           <div className="text-[14.5px] font-semibold whitespace-nowrap overflow-hidden text-ellipsis">{v.name}</div>
-          <div className="flex items-center gap-[10px]">
-            <span className="font-mono text-[11px] font-semibold text-black bg-white rounded-[5px] px-[7px] py-[3px] whitespace-nowrap">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center h-[21px] px-[7px] font-mono text-[11px] font-semibold text-black bg-white rounded-[6px] whitespace-nowrap">
               {v.plate}
             </span>
             {vehicleType === "car" && v.speedClass && (
-              <span className="text-[11px] font-bold text-white/90 border border-white/[0.22] rounded-[5px] px-[6px] py-[3px] whitespace-nowrap bg-white/[0.06]">
+              <span className="inline-flex items-center h-[21px] px-[7px] text-[11px] font-bold text-white/90 border border-white/[0.22] rounded-[6px] whitespace-nowrap bg-white/[0.06]">
                 {v.speedClassLabel || v.speedClass}
               </span>
             )}
             {v.financed && (
-              <span className="flex items-center gap-[5px] text-[12px] font-medium text-white/55 whitespace-nowrap">
+              <span className="inline-flex items-center h-[21px] gap-[5px] text-[12px] font-medium text-white/55 whitespace-nowrap">
                 <span className="w-[5px] h-[5px] rounded-full bg-white/55 inline-block" />
                 {t("vehicleFinanced")}
               </span>
             )}
             {v.sharedAccess && (
-              <span className="text-[11px] font-medium text-white/45 border border-white/[0.14] rounded-[5px] px-[6px] py-[2px] whitespace-nowrap">
+              <span className="inline-flex items-center h-[21px] px-[7px] text-[11px] font-medium text-white/45 border border-white/[0.14] rounded-[6px] whitespace-nowrap">
                 {t("sharedVehicle")}
               </span>
             )}
             {needsService && (
-              <span className="text-[11px] font-medium text-white/45 border border-white/[0.14] rounded-[5px] px-[6px] py-[2px] whitespace-nowrap">
+              <span className="inline-flex items-center h-[21px] px-[7px] text-[11px] font-medium text-white/45 border border-white/[0.14] rounded-[6px] whitespace-nowrap">
                 {t("vehicleNeedsService")}
               </span>
             )}
@@ -429,7 +461,7 @@ function VehicleRow({
 
         <div className="flex items-center gap-3 flex-shrink-0">
           {here && (
-            <span className="text-[11.5px] font-semibold text-black bg-white rounded-md px-[10px] py-1 whitespace-nowrap">
+            <span className="inline-flex items-center h-[22px] px-[10px] text-[11.5px] font-semibold text-black bg-white rounded-[6px] whitespace-nowrap">
               {garageLabel}
             </span>
           )}
@@ -439,7 +471,7 @@ function VehicleRow({
             </span>
           )}
           {impounded && (
-            <span className="text-[11.5px] font-semibold text-white border border-white/[0.35] rounded-md px-[10px] py-[3px] whitespace-nowrap bg-white/[0.06]">
+            <span className="inline-flex items-center h-[22px] px-[10px] text-[11.5px] font-semibold text-white border border-white/[0.35] rounded-[6px] whitespace-nowrap bg-white/[0.06]">
               {t("impound")}
             </span>
           )}
@@ -463,8 +495,9 @@ function VehicleRow({
             transition={{ duration: 0.18, ease: "easeOut" }}
             className="overflow-hidden"
           >
-            <div className="px-5 pt-1 pb-[18px] flex flex-col gap-[14px]">
+            <div className="bg-white/[0.02] border-t border-white/[0.05] divide-y divide-white/[0.05]">
               <VehicleStatsPanel
+                className="[&>*:first-child]:pl-5 [&>*:last-child]:pr-5"
                 fuel={v.fuel}
                 engine={v.engine}
                 body={v.body}
@@ -472,30 +505,22 @@ function VehicleRow({
               />
 
               {features?.mileage && v.mileage > 0 && (
-                <div className="px-4 py-3 bg-white/[0.03] border border-white/[0.07] rounded-[10px] text-[12.5px] flex items-center justify-between">
-                  <span className="text-white/55">{t("mileage")}</span>
-                  <span className="font-mono font-semibold text-white/85">{Math.round(v.mileage)} km</span>
-                </div>
-              )}
-
-              {financeBlocked && here && (
-                <div className="text-[12px] text-white/50 px-1">{t("vehicleFinancedBlocked")}</div>
+                <DetailRow label={t("mileage")} mono>
+                  {Math.round(v.mileage)} km
+                </DetailRow>
               )}
 
               {vehicleType === "car" && v.speedClass && (
-                <div className="px-4 py-3 bg-white/[0.03] border border-white/[0.07] rounded-[10px] text-[12.5px] flex items-center justify-between">
-                  <span className="text-white/55">{t("vehicleClass")}</span>
-                  <span className="font-semibold text-white/85">{v.speedClassLabel || v.speedClass}</span>
-                </div>
+                <DetailRow label={t("vehicleClass")}>{v.speedClassLabel || v.speedClass}</DetailRow>
               )}
 
               {impounded && (
-                <div className="flex flex-col gap-2 px-4 py-3 bg-white/[0.03] border border-white/[0.07] rounded-[10px] text-[12.5px]">
+                <div className="flex flex-col gap-2 px-5 py-3 text-[12.5px]">
                   <div className="flex justify-between items-center">
                     <span className="text-white/55">
                       {imp.reason || t("impoundNoReason")}
                     </span>
-                    {imp.fee > 0 && <span className="font-mono font-semibold">{fmt.money(imp.fee)}</span>}
+                    {imp.fee > 0 && <span className="font-mono font-medium text-white/65">{fmt.money(imp.fee)}</span>}
                   </div>
                   {imp.by && (
                     <div className="flex justify-between items-center text-white/45">
@@ -515,48 +540,34 @@ function VehicleRow({
                 </div>
               )}
 
-              <div className="flex gap-2">
+              {financeBlocked && here && (
+                <div className="px-5 py-[10px] text-[12px] text-white/50">{t("vehicleFinancedBlocked")}</div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2 px-5 py-3.5">
                 {primaryLabel && (
                   <PrimaryButton small onClick={primaryAction}>
                     {primaryLabel}
                   </PrimaryButton>
                 )}
-                {out && features?.track && <OutlineButton onClick={onTrack}>{t("track")}</OutlineButton>}
+                {out && features?.track && (
+                  <OutlineButton small onClick={onTrack}>
+                    {t("track")}
+                  </OutlineButton>
+                )}
                 {v.canRepair && features?.repair && (
-                  <OutlineButton onClick={onRepair}>
+                  <OutlineButton small onClick={onRepair}>
                     {t("repairVehicle")} · {fmt.money(v.repairCost)}
                   </OutlineButton>
                 )}
-                <div className="flex-1" />
-                {v.canPin && features?.pins && (
-                  <OutlineButton muted onClick={onPin}>
-                    {v.pinned ? t("unpinVehicle") : t("pinVehicle")}
-                  </OutlineButton>
-                )}
-                {canTransfer && !elsewhere && (
-                  <OutlineButton muted onClick={onTransfer}>
-                    {t("vehicleTransfer")}…
-                  </OutlineButton>
-                )}
-                {v.canShare && features?.share && (
-                  <OutlineButton muted onClick={onShare}>
-                    {t("shareVehicle")}…
-                  </OutlineButton>
-                )}
-                {v.canSell && features?.sell && here && (
-                  <OutlineButton muted onClick={onSell}>
-                    {t("sellVehicle")}…
-                  </OutlineButton>
-                )}
-                {v.canRename && (
-                  <OutlineButton muted onClick={onRename}>
-                    {t("renameVehicle")}
-                  </OutlineButton>
-                )}
-                {impounded && isImpoundWhitelisted && (
-                  <OutlineButton muted onClick={onReturnToOwner}>
-                    {t("vehicleReturnToOwnersGarage")}
-                  </OutlineButton>
+                {secondaryActions.length > 0 && (
+                  <ActionGroup className="h-9 ml-auto">
+                    {secondaryActions.map((a) => (
+                      <GroupButton key={a.key} onClick={a.onClick}>
+                        {a.label}
+                      </GroupButton>
+                    ))}
+                  </ActionGroup>
                 )}
               </div>
             </div>
@@ -620,7 +631,7 @@ function RenameModal({ vehicle, t, onClose, onSaved }) {
       {vehicle && (
         <>
           <Field label={t("vehiclePlate")}>
-            <div className="h-[42px] flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[9px] font-mono text-[13px] font-semibold text-white/85">
+            <div className="h-10 flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[10px] font-mono text-[13px] font-semibold text-white/85">
               {vehicle.plate}
             </div>
           </Field>
@@ -708,7 +719,7 @@ function TransferModal({ vehicle, garageId, onClose, onDone, t, fmt, transfers }
         <>
           <div className="flex flex-col gap-[7px]">
             <span className="text-[12.5px] font-medium text-white/65">{t("vehiclePlate")}</span>
-            <div className="h-[42px] flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[9px] font-mono text-[13px] font-semibold text-white/85">
+            <div className="h-10 flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[10px] font-mono text-[13px] font-semibold text-white/85">
               {vehicle.plate}
             </div>
           </div>
@@ -812,9 +823,10 @@ function ShareModal({ vehicle, onClose, onDone, t }) {
             <div className="text-[12.5px] text-white/45 text-center py-2">{t("noPlayersOnline")}</div>
           ) : (
             players.map((p) => (
-              <div key={p.id} className="flex items-center justify-between gap-3 py-2 border-b border-white/5">
+              <div key={p.id} className="flex items-center justify-between gap-3 py-2 border-b border-white/5 last:border-b-0">
                 <span className="text-[13px]">{p.name || `ID ${p.id}`}</span>
                 <OutlineButton
+                  small
                   onClick={() => toggleShare(p.identifier, !shared.has(p.identifier))}
                   className={busy ? "opacity-40 pointer-events-none" : ""}
                 >
@@ -876,7 +888,7 @@ function SellModal({ vehicle, onClose, onDone, t, fmt }) {
       {vehicle && (
         <>
           <Field label={t("vehiclePlate")}>
-            <div className="h-[42px] flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[9px] font-mono text-[13px] font-semibold text-white/85">
+            <div className="h-10 flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[10px] font-mono text-[13px] font-semibold text-white/85">
               {vehicle.plate}
             </div>
           </Field>

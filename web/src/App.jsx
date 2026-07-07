@@ -57,6 +57,7 @@ export default function App() {
         if (e.key === "3") setView({ type: "impoundLot", data: mockImpoundLot })
         if (e.key === "4") setView({ type: "privGarages", data: mockPrivGarages })
         if (e.key === "5") setView({ type: "plate", data: { plate: "APX4402", locale: mockLocale } })
+        if (e.key === "6") setView({ type: "customGarages", data: mockCustomGarages })
       }
     }
     window.addEventListener("keydown", onKey)

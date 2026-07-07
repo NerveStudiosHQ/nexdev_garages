@@ -1,7 +1,20 @@
 import React, { useMemo, useState } from "react"
 import { fetchNui } from "../lib/nui"
 import { makeT } from "../lib/format"
-import { Panel, PrimaryButton, OutlineButton, Modal, Field, TextInput, Select, CloseButton, EmptyState } from "./ui"
+import {
+  Panel,
+  PrimaryButton,
+  OutlineButton,
+  ActionGroup,
+  GroupButton,
+  Modal,
+  Field,
+  TextInput,
+  Select,
+  Checkbox,
+  CloseButton,
+  EmptyState,
+} from "./ui"
 import { Icon } from "./icons"
 
 const GARAGE_TYPES = [
@@ -125,7 +138,7 @@ export default function CustomGaragesScreen({ data, onClose, flash }) {
   return (
     <Panel icon={<Icon name="settings" className="w-[18px] h-[18px]" />} title={t("manageGarages")} onClose={onClose} footerLeft={`${filtered.length}`}>
       <div className="flex items-center gap-[10px] px-5 py-[14px] border-b border-white/[0.06] flex-shrink-0">
-        <div className="flex items-center gap-[10px] flex-1 bg-white/5 border border-white/10 rounded-[10px] px-[14px] h-[42px] focus-within:border-white/30 transition-colors">
+        <div className="flex items-center gap-[10px] flex-1 bg-white/5 border border-white/10 rounded-[10px] px-[14px] h-10 focus-within:border-white/30 transition-colors">
           <Icon name="search" className="w-4 h-4 text-white/40 flex-shrink-0" />
           <input
             value={search}
@@ -134,15 +147,14 @@ export default function CustomGaragesScreen({ data, onClose, flash }) {
             className="bg-transparent border-none text-white font-sans text-[13.5px] font-medium w-full"
           />
         </div>
-        <div
-          onClick={() => setEditing("new")}
-          className="h-[42px] px-[18px] flex items-center gap-2 bg-white text-black rounded-[10px] text-[13px] font-semibold cursor-pointer whitespace-nowrap flex-shrink-0 hover:bg-white/[0.82] transition-colors"
-        >
+        <PrimaryButton onClick={() => setEditing("new")} className="flex-shrink-0">
           <Icon name="plus" className="w-4 h-4" />
           <span>{t("createGarage")}</span>
-        </div>
-        <OutlineButton onClick={exportGarages}>{t("exportGarages")}</OutlineButton>
-        <OutlineButton onClick={importGarages}>{t("importGarages")}</OutlineButton>
+        </PrimaryButton>
+        <ActionGroup className="h-10 flex-shrink-0">
+          <GroupButton onClick={exportGarages}>{t("exportGarages")}</GroupButton>
+          <GroupButton onClick={importGarages}>{t("importGarages")}</GroupButton>
+        </ActionGroup>
       </div>
 
       <div className="flex-1 overflow-y-auto min-h-0 flex flex-col">
@@ -152,7 +164,7 @@ export default function CustomGaragesScreen({ data, onClose, flash }) {
               <div className="flex items-center gap-2 flex-wrap">
                 <div className="text-[14.5px] font-semibold">{g.name}</div>
                 {g.source && SOURCE_LABELS[g.source] && (
-                  <span className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-md bg-white/10 text-white/55 font-semibold">
+                  <span className="inline-flex items-center h-[19px] px-[7px] text-[11px] rounded-[6px] bg-white/10 text-white/55 font-medium">
                     {t(SOURCE_LABELS[g.source])}
                   </span>
                 )}
@@ -173,16 +185,14 @@ export default function CustomGaragesScreen({ data, onClose, flash }) {
                 )}
               </div>
             </div>
-            <OutlineButton onClick={() => teleportTo(g)} className={!g.coords ? "opacity-40 pointer-events-none" : ""}>
-              <span className="flex items-center gap-1.5">
+            <ActionGroup className="h-9 flex-shrink-0">
+              <GroupButton disabled={!g.coords} onClick={() => teleportTo(g)}>
                 <Icon name="map-pin" className="w-3.5 h-3.5" />
                 {t("teleportToGarage")}
-              </span>
-            </OutlineButton>
-            <OutlineButton onClick={() => setEditing(g)}>{t("edit")}</OutlineButton>
-            <OutlineButton muted onClick={() => setConfirmDelete(g)}>
-              {deleteActionLabel(g)}
-            </OutlineButton>
+              </GroupButton>
+              <GroupButton onClick={() => setEditing(g)}>{t("edit")}</GroupButton>
+              <GroupButton onClick={() => setConfirmDelete(g)}>{deleteActionLabel(g)}</GroupButton>
+            </ActionGroup>
           </div>
         ))}
 
@@ -386,7 +396,7 @@ function EditModal({ garage, t, jobs, gangs, vehicleClassConfig, onClose, onSave
                   <div
                     key={tier.id}
                     onClick={() => toggleVehicleClass(tier.id)}
-                    className={`h-[34px] px-3 flex items-center rounded-[8px] border text-[12.5px] font-medium cursor-pointer transition-colors ${
+                    className={`h-8 px-3 flex items-center rounded-[8px] border text-[12.5px] font-medium cursor-pointer transition-colors ${
                       active
                         ? "bg-white text-black border-white"
                         : "bg-white/[0.04] text-white/70 border-white/[0.12] hover:border-white/[0.28]"
@@ -406,7 +416,7 @@ function EditModal({ garage, t, jobs, gangs, vehicleClassConfig, onClose, onSave
 
       <Field label={t("interactionLocation")}>
         <div className="flex items-center gap-2">
-          <div className="flex-1 h-[42px] flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[9px] font-mono text-[12px] text-white/70">
+          <div className="flex-1 h-10 flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[10px] font-mono text-[12px] text-white/70">
             {coords ? `${coords.x.toFixed(1)}, ${coords.y.toFixed(1)}, ${coords.z.toFixed(1)}` : "—"}
           </div>
           <OutlineButton onClick={() => getCoords("interaction")}>{t("getCurrentCoords")}</OutlineButton>
@@ -415,7 +425,7 @@ function EditModal({ garage, t, jobs, gangs, vehicleClassConfig, onClose, onSave
 
       <Field label={t("spawnLocation")}>
         <div className="flex items-center gap-2">
-          <div className="flex-1 h-[42px] flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[9px] font-mono text-[12px] text-white/70">
+          <div className="flex-1 h-10 flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[10px] font-mono text-[12px] text-white/70">
             {spawn ? `${spawn.x.toFixed(1)}, ${spawn.y.toFixed(1)}, ${spawn.z.toFixed(1)} @ ${spawn.h.toFixed(0)}°` : "—"}
           </div>
           <OutlineButton onClick={() => getCoords("spawn")}>{t("placeSpawnVehicle")}</OutlineButton>
@@ -452,10 +462,7 @@ function EditModal({ garage, t, jobs, gangs, vehicleClassConfig, onClose, onSave
         </Field>
       )}
 
-      <label className="flex items-center gap-2 text-[13px] text-white/70 cursor-pointer">
-        <input type="checkbox" checked={showBlip} onChange={(e) => setShowBlip(e.target.checked)} className="accent-white" />
-        {t("showBlip")}
-      </label>
+      <Checkbox checked={showBlip} onToggle={() => setShowBlip(!showBlip)} label={t("showBlip")} />
     </Modal>
   )
 }

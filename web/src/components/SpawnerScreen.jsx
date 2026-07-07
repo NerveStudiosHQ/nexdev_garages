@@ -36,7 +36,7 @@ export default function SpawnerScreen({ data, onClose, flash }) {
       footerLeft={`${filtered.length} ${t("vehicles")}`}
     >
       <div className="flex items-center gap-[10px] px-5 py-[14px] border-b border-white/[0.06] flex-shrink-0">
-        <div className="flex items-center gap-[10px] flex-1 bg-white/5 border border-white/10 rounded-[10px] px-[14px] h-[42px] focus-within:border-white/30 transition-colors">
+        <div className="flex items-center gap-[10px] flex-1 bg-white/5 border border-white/10 rounded-[10px] px-[14px] h-10 focus-within:border-white/30 transition-colors">
           <Icon name="search" className="w-4 h-4 text-white/40 flex-shrink-0" />
           <input
             value={search}
@@ -64,14 +64,14 @@ export default function SpawnerScreen({ data, onClose, flash }) {
             </div>
             <div className="flex flex-col gap-[7px] flex-1 min-w-0">
               <div className="text-[14.5px] font-semibold whitespace-nowrap overflow-hidden text-ellipsis">{v.name}</div>
-              <div className="flex items-center gap-[10px]">
+              <div className="flex items-center gap-2">
                 {v.plate && (
-                  <span className="font-mono text-[11px] font-semibold text-black bg-white rounded-[5px] px-[7px] py-[3px] whitespace-nowrap">
+                  <span className="inline-flex items-center h-[21px] px-[7px] font-mono text-[11px] font-semibold text-black bg-white rounded-[6px] whitespace-nowrap">
                     {v.plate}
                   </span>
                 )}
                 {v.locked && (
-                  <span className="text-[11px] font-medium text-white/45 border border-white/[0.14] rounded-[5px] px-[6px] py-[2px]">
+                  <span className="inline-flex items-center h-[21px] px-[7px] text-[11px] font-medium text-white/45 border border-white/[0.14] rounded-[6px] whitespace-nowrap">
                     Rank {v.minJobGrade}+
                   </span>
                 )}
