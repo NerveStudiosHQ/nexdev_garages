@@ -101,6 +101,32 @@ Command names are configurable in `config/commands.lua` / `config/impound.lua`
 | `/setjobvehicle` / `/deletejobvehicle` | Admins | Convert the current vehicle to/from a job vehicle |
 | `/addgangvehicle` / `/deletegangvehicle` | Admins | Convert the current vehicle to/from a gang vehicle |
 
+## Discord webhooks
+
+Webhook logging is configured through `server.cfg` convars — no file editing
+needed. Add the categories you want and restart:
+
+```cfg
+set nex_garages_webhook_store_takeout   "https://discord.com/api/webhooks/..."
+set nex_garages_webhook_player_transfer "https://discord.com/api/webhooks/..."
+set nex_garages_webhook_garage_transfer "https://discord.com/api/webhooks/..."
+set nex_garages_webhook_impound         "https://discord.com/api/webhooks/..."
+set nex_garages_webhook_private_garages "https://discord.com/api/webhooks/..."
+set nex_garages_webhook_custom_garages  "https://discord.com/api/webhooks/..."
+```
+
+| Convar | Logs |
+|---|---|
+| `nex_garages_webhook_store_takeout` | Vehicles stored and taken out |
+| `nex_garages_webhook_player_transfer` | Vehicles transferred / sold to other players |
+| `nex_garages_webhook_garage_transfer` | Vehicles moved between garages |
+| `nex_garages_webhook_impound` | Impounds, releases and returns to owner |
+| `nex_garages_webhook_private_garages` | Private garage management |
+| `nex_garages_webhook_custom_garages` | In-game garage editor changes |
+
+Leave a convar unset to disable that category. Use `set` (not `setr`) so the
+URLs never reach clients.
+
 ## Support
 
 Open a ticket on our Discord. Include your server artifact version, your
