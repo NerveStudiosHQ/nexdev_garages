@@ -6,7 +6,7 @@
 CreateThread(function()
   if not Nex.Config.AutoRunSQL then return end
 
-  local file = Nex.Config.Framework == "ESX" and "install/schema-esx.sql" or "install/schema-qb.sql"
+  local file = Nex.Config.Framework == "ESX" and "install/esx/schema-esx.sql" or "install/qb-qbx/schema-qb.sql"
   local sql = LoadResourceFile(GetCurrentResourceName(), file)
   local featuresSql = LoadResourceFile(GetCurrentResourceName(), "install/schema-features.sql") or ""
 

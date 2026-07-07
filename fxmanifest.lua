@@ -5,7 +5,7 @@ lua54 "yes"
 name "nex_garages"
 author "NEX.dev (donk & 6disr)"
 description "NEX Garages — garage & impound system for QBCore / Qbox / ESX"
-version "1.0.1"
+version "1.0.0"
 
 shared_scripts {
   "@ox_lib/init.lua",
@@ -49,7 +49,6 @@ ui_page "web/dist/index.html"
 files {
   "web/dist/index.html",
   "web/dist/**/*",
-  "install/*.sql",
   "locales/*.json",
 }
 
@@ -57,4 +56,9 @@ dependencies {
   "oxmysql",
   "ox_lib",
   "/onesync",
+}
+
+escrow_ignore {
+  'config/*.lua',
+  'bridge/*.lua',
 }
