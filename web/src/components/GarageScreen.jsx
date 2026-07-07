@@ -423,7 +423,12 @@ function VehicleRow({
             </span>
           )}
           {v.image ? (
-            <img src={v.image} alt="" className="w-full h-full object-cover" onError={(e) => (e.target.style.display = "none")} />
+            <img
+              src={v.image}
+              alt=""
+              className="w-full h-full object-contain"
+              onError={(e) => (e.target.style.display = "none")}
+            />
           ) : (
             initials(v.name)
           )}
@@ -623,7 +628,7 @@ function RenameModal({ vehicle, t, onClose, onSaved }) {
             {t("save")}
           </PrimaryButton>
           <OutlineButton muted onClick={onClose}>
-            {t("no")}
+            {t("cancel")}
           </OutlineButton>
         </>
       }
@@ -710,7 +715,7 @@ function TransferModal({ vehicle, garageId, onClose, onDone, t, fmt, transfers }
             {transfers?.cost > 0 && tab === "garage" ? ` · ${fmt.money(transfers.cost)}` : ""}
           </PrimaryButton>
           <OutlineButton muted onClick={onClose}>
-            {t("no")}
+            {t("cancel")}
           </OutlineButton>
         </>
       }
@@ -746,7 +751,7 @@ function TransferModal({ vehicle, garageId, onClose, onDone, t, fmt, transfers }
           {tab === "garage" ? (
             garages.length ? (
               <Select value={target} onChange={setTarget}>
-                <option value="">—</option>
+                <option value="">{t("selectPlaceholder")}</option>
                 {garages.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.label}
@@ -758,7 +763,7 @@ function TransferModal({ vehicle, garageId, onClose, onDone, t, fmt, transfers }
             )
           ) : players.length ? (
             <Select value={target} onChange={setTarget}>
-              <option value="">—</option>
+              <option value="">{t("selectPlaceholder")}</option>
               {players.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name ? `${p.name} (${p.id})` : `ID ${p.id}`}
@@ -812,7 +817,7 @@ function ShareModal({ vehicle, onClose, onDone, t }) {
       title={t("shareVehicle")}
       footer={
         <OutlineButton muted onClick={onClose}>
-          {t("no")}
+          {t("cancel")}
         </OutlineButton>
       }
     >
@@ -880,7 +885,7 @@ function SellModal({ vehicle, onClose, onDone, t, fmt }) {
             {t("sellVehicle")}
           </PrimaryButton>
           <OutlineButton muted onClick={onClose}>
-            {t("no")}
+            {t("cancel")}
           </OutlineButton>
         </>
       }
@@ -894,7 +899,7 @@ function SellModal({ vehicle, onClose, onDone, t, fmt }) {
           </Field>
           <Field label={t("player")}>
             <Select value={targetId} onChange={setTargetId}>
-              <option value="">—</option>
+              <option value="">{t("selectPlaceholder")}</option>
               {players.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name ? `${p.name} (${p.id})` : `ID ${p.id}`}

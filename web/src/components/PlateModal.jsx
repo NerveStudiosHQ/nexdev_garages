@@ -36,7 +36,7 @@ export default function PlateModal({ open, data, onClose, flash }) {
             {t("save")}
           </PrimaryButton>
           <OutlineButton muted onClick={onClose}>
-            {t("no")}
+            {t("cancel")}
           </OutlineButton>
         </>
       }

@@ -102,7 +102,7 @@ export default function PrivateGaragesScreen({ data, onClose, flash }) {
           <>
             <PrimaryButton onClick={() => doDelete(confirmDelete)}>{t("yes")}</PrimaryButton>
             <OutlineButton muted onClick={() => setConfirmDelete(null)}>
-              {t("no")}
+              {t("cancel")}
             </OutlineButton>
           </>
         }
@@ -181,7 +181,7 @@ function EditModal({ garage, t, players, onClose, onSaved }) {
             {t("save")}
           </PrimaryButton>
           <OutlineButton muted onClick={onClose}>
-            {t("no")}
+            {t("cancel")}
           </OutlineButton>
         </>
       }
@@ -239,7 +239,7 @@ function EditModal({ garage, t, players, onClose, onSaved }) {
           <div className="flex items-center gap-2">
             <div className="flex-1">
               <Select value={pickPlayer} onChange={setPickPlayer}>
-                <option value="">—</option>
+                <option value="">{t("selectPlaceholder")}</option>
                 {players.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name} ({p.identifier})

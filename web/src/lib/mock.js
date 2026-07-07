@@ -79,6 +79,8 @@ export const mockLocale = {
   privGarageSearch: "Search by name",
   yes: "Yes",
   no: "No",
+  cancel: "Cancel",
+  selectPlaceholder: "Select...",
   car: "Car",
   air: "Air",
   sea: "Sea",

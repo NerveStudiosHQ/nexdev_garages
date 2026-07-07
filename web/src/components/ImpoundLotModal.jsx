@@ -65,7 +65,7 @@ export default function ImpoundLotModal({ open, data, onClose, flash }) {
             {t("impoundVehicle")}
           </PrimaryButton>
           <OutlineButton muted onClick={onClose}>
-            {t("no")}
+            {t("cancel")}
           </OutlineButton>
         </>
       }

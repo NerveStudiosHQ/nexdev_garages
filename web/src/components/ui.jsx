@@ -209,7 +209,9 @@ export function Select({ value, onChange, children, className = "" }) {
           open ? "border-white/30" : "border-white/10 hover:border-white/[0.22]"
         }`}
       >
-        <span className={`truncate ${shown ? "text-white" : "text-white/40"}`}>{shown?.label ?? "—"}</span>
+        <span className={`truncate ${shown && shown.value !== "" ? "text-white" : "text-white/40"}`}>
+          {shown?.label ?? "—"}
+        </span>
         <motion.span
           className="text-white/50 inline-flex flex-shrink-0"
           animate={{ rotate: open ? 180 : 0 }}

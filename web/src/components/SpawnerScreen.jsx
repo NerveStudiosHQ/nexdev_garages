@@ -57,7 +57,12 @@ export default function SpawnerScreen({ data, onClose, flash }) {
           >
             <div className="w-[86px] h-[50px] rounded-lg border border-white/[0.08] thumb-stripes flex items-center justify-center flex-shrink-0 text-[20px] font-bold text-white/[0.22] overflow-hidden">
               {v.image ? (
-                <img src={v.image} alt="" className="w-full h-full object-cover" onError={(e) => (e.target.style.display = "none")} />
+                <img
+                  src={v.image}
+                  alt=""
+                  className="w-full h-full object-contain"
+                  onError={(e) => (e.target.style.display = "none")}
+                />
               ) : (
                 initials(v.name)
               )}
@@ -144,7 +149,7 @@ function SetupModal({ setup, t, onClose, onConfirm }) {
             {t("vehicleTakeOut")}
           </PrimaryButton>
           <OutlineButton muted onClick={onClose}>
-            {t("no")}
+            {t("cancel")}
           </OutlineButton>
         </>
       }

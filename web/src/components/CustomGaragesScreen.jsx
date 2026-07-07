@@ -219,7 +219,7 @@ export default function CustomGaragesScreen({ data, onClose, flash }) {
           <>
             <PrimaryButton onClick={() => confirmDelete && doDelete(confirmDelete)}>{t("yes")}</PrimaryButton>
             <OutlineButton muted onClick={() => setConfirmDelete(null)}>
-              {t("no")}
+              {t("cancel")}
             </OutlineButton>
           </>
         }
@@ -340,7 +340,7 @@ function EditModal({ garage, t, jobs, gangs, vehicleClassConfig, onClose, onSave
             {t("save")}
           </PrimaryButton>
           <OutlineButton muted onClick={onClose}>
-            {t("no")}
+            {t("cancel")}
           </OutlineButton>
         </>
       }
@@ -448,7 +448,7 @@ function EditModal({ garage, t, jobs, gangs, vehicleClassConfig, onClose, onSave
             <div className="flex items-center gap-2">
               <div className="flex-1">
                 <Select value={pickRestriction} onChange={setPickRestriction}>
-                  <option value="">—</option>
+                  <option value="">{t("selectPlaceholder")}</option>
                   {restrictionOptions.map((p) => (
                     <option key={p.name} value={p.name}>
                       {p.label || p.name}
