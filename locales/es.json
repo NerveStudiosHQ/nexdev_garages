@@ -1,6 +1,8 @@
 {
   "yes": "Si",
   "no": "No",
+  "cancel": "Cancelar",
+  "selectPlaceholder": "Seleccionar...",
   "garage": "Garaje",
   "jobGarage": "Garaje Laboral",
   "gangGarage": "Garaje de Banda/Pandilla",
@@ -200,6 +202,7 @@
   "vehicleSellBuyerFunds": "El comprador no tiene suficiente dinero",
   "sharedVehicle": "Compartido",
   "vehicleTrackBlipSet": "Vehiculo marcado en el mapa",
+  "vehicleTrackLost": "El rastreador perdio el vehiculo",
   "autoImpoundReason": "Vehiculo abandonado",
   "garageLogEmpty": "No hay entradas en el registro del garaje",
   "exportGarages": "Exportar",

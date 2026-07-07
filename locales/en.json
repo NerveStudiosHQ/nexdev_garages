@@ -1,6 +1,8 @@
 {
   "yes": "Yes",
   "no": "No",
+  "cancel": "Cancel",
+  "selectPlaceholder": "Select...",
   "garage": "Garage",
   "jobGarage": "Job Garage",
   "gangGarage": "Gang Garage",
@@ -206,6 +208,7 @@
   "vehicleSellBuyerFunds": "Buyer does not have enough money",
   "sharedVehicle": "Shared",
   "vehicleTrackBlipSet": "Vehicle marked on your map",
+  "vehicleTrackLost": "The tracker lost the vehicle",
   "autoImpoundReason": "Abandoned vehicle",
   "garageLogEmpty": "No garage log entries found",
   "exportGarages": "Export",
