@@ -230,8 +230,10 @@ end
 --
 
 local activeTrackBlip
+local trackToken = 0 -- bumping this cancels any running live-track loop
 
 local function clearTrackBlip()
+  trackToken = trackToken + 1
   if activeTrackBlip and DoesBlipExist(activeTrackBlip) then
     RemoveBlip(activeTrackBlip)
   end
@@ -245,11 +247,19 @@ function TrackVehicle(plate)
     return Nex.Bridge.Client.Notify(Locale.vehicleNotInGarage, "error")
   end
 
-  SetNewWaypoint(coords.x, coords.y)
-
   local cfg = Nex.Config.Features and Nex.Config.Features.trackBlip
-  if cfg and cfg.enabled ~= false then
+  local blipEnabled = cfg and cfg.enabled ~= false
+  local live = blipEnabled and cfg.live == true
+
+  -- Live mode draws its own GPS route on the moving blip instead
+  if not live then
+    SetNewWaypoint(coords.x, coords.y)
+  end
+
+  if blipEnabled then
     clearTrackBlip()
+    local token = trackToken
+
     activeTrackBlip = AddBlipForCoord(coords.x + 0.0, coords.y + 0.0, coords.z + 0.0)
     SetBlipSprite(activeTrackBlip, cfg.sprite or 225)
     SetBlipColour(activeTrackBlip, cfg.color or 3)
@@ -258,7 +268,45 @@ function TrackVehicle(plate)
     AddTextComponentSubstringPlayerName(plate)
     EndTextCommandSetBlipName(activeTrackBlip)
 
-    SetTimeout((cfg.durationSeconds or 120) * 1000, clearTrackBlip)
+    if live then
+      if cfg.liveRoute ~= false then
+        SetBlipRoute(activeTrackBlip, true)
+        SetBlipRouteColour(activeTrackBlip, cfg.color or 3)
+      end
+
+      local interval = math.max(1, tonumber(cfg.liveUpdateSeconds) or 3) * 1000
+      local endsAt = GetGameTimer() + (tonumber(cfg.durationSeconds) or 120) * 1000
+
+      CreateThread(function()
+        while token == trackToken and GetGameTimer() < endsAt do
+          Wait(interval)
+          if token ~= trackToken then return end
+
+          -- Same ownership-validated lookup as the initial fix; the server
+          -- resolves the entity no matter who is driving or how far away
+          local c = lib.callback.await("nex_garages:server:get-vehicle-coords", false, plate)
+          if token ~= trackToken then return end
+
+          if not c then
+            -- Stored, impounded or despawned mid-track
+            clearTrackBlip()
+            Nex.Bridge.Client.Notify(Locale.vehicleTrackLost or "The tracker lost the vehicle", "error")
+            return
+          end
+
+          if activeTrackBlip and DoesBlipExist(activeTrackBlip) then
+            SetBlipCoords(activeTrackBlip, c.x + 0.0, c.y + 0.0, c.z + 0.0)
+          end
+        end
+
+        if token == trackToken then clearTrackBlip() end
+      end)
+    else
+      SetTimeout((tonumber(cfg.durationSeconds) or 120) * 1000, function()
+        if token == trackToken then clearTrackBlip() end
+      end)
+    end
+
     Nex.Bridge.Client.Notify(Locale.vehicleTrackBlipSet or "Vehicle marked on your map", "success")
   end
 

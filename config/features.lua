@@ -78,6 +78,9 @@ Nex.Config.Features = {
     sprite = 225,
     color = 3,
     durationSeconds = 120,
+    live = true,            -- follow the vehicle in real time (even while someone drives it)
+    liveUpdateSeconds = 1,  -- how often the blip position refreshes
+    liveRoute = true,       -- keep a GPS route drawn to the moving blip
   },
 
   -- Audit log (DB table nex_garage_logs)
