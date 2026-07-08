@@ -15,6 +15,9 @@ Single source of truth between `core/client/app.lua` and the React app.
 | `nex:sellOfferEnded` | – | dismiss the sell-offer modal (expired / seller left); other views unaffected |
 | `nex:cinematicUpdate` | `{ vehicle: Vehicle, index, total, garageLabel, returnCost, locale, format, ui }` | cinematic garage browser HUD (open + every vehicle switch); overlay only — NUI focus is never taken, input stays in-game |
 | `nex:cinematicClose` | – | dismiss the cinematic overlay; other views unaffected |
+| `nex:cinematicWipe` | `{ ui? }` | full-screen single-panel wipe, fired on cinematic entry AND exit; screen fully covered at ~450ms, Lua cuts behind it at WIPE_COVER_MS (550) — keep the timings in sync |
+| `nex:cinematicActions` | `{ open, items: [{id,label,cost?}], selected }` | actions drawer in the cinematic HUD; Lua owns the input, `selected` is 1-based; `{ open: false }` hides it |
+| `nex:cinematicModal` | `{ kind: "rename"\|"transfer"\|"share"\|"sell", vehicle, garageId, transfers, locale, format, ui }` | opens the classic action modal over the cinematic scene (Lua grants NUI focus alongside) |
 | `nex:close` | – | force-close UI |
 
 ### GaragePayload
@@ -74,6 +77,7 @@ Single source of truth between `core/client/app.lua` and the React app.
 | `nex:plateConfirm` | `{ plate, newPlate }` | `{ ok, notice? }` |
 | `nex:sellVehicle` | `{ plate, targetId, price }` | `{ ok, pending?, notice? }` — `pending` = offer sent, buyer must accept before ownership/money move |
 | `nex:sellOfferRespond` | `{ accept: boolean }` | `{ ok, notice? }` — buyer answers the `nex:openSellOffer` popup; accept charges cash or bank |
+| `nex:cinematicModalClosed` | `{}` | `{}` — a cinematic action modal closed (done or cancelled); Lua releases focus and refreshes the cinematic |
 
 Escape key: UI listens for `keydown Escape` → posts `nex:close`.
 

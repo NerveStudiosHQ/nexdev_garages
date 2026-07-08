@@ -119,6 +119,7 @@ export const mockLocale = {
   mileage: "Mileage",
   cinematicBrowse: "Browse",
   cinematicDrive: "Drive",
+  cinematicActions: "Actions",
   cinematicExit: "Close",
 }
 
@@ -221,6 +222,7 @@ export const mockCinematic = {
   total: 5,
   garageLabel: "Legion Square",
   returnCost: 2500,
+  effects: { vignette: 1.0 },
   locale: mockLocale,
   format: { locale: "en-US", currency: "USD" },
 }

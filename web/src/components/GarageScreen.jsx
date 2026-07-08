@@ -583,7 +583,7 @@ function VehicleRow({
   )
 }
 
-function RenameModal({ vehicle, t, onClose, onSaved }) {
+export function RenameModal({ vehicle, t, onClose, onSaved }) {
   const [nickname, setNickname] = useState("")
   const [busy, setBusy] = useState(false)
 
@@ -657,7 +657,7 @@ function RenameModal({ vehicle, t, onClose, onSaved }) {
   )
 }
 
-function TransferModal({ vehicle, garageId, onClose, onDone, t, fmt, transfers }) {
+export function TransferModal({ vehicle, garageId, onClose, onDone, t, fmt, transfers }) {
   const [tab, setTab] = useState("garage")
   const [options, setOptions] = useState(null)
   const [target, setTarget] = useState("")
@@ -779,7 +779,7 @@ function TransferModal({ vehicle, garageId, onClose, onDone, t, fmt, transfers }
   )
 }
 
-function ShareModal({ vehicle, onClose, onDone, t }) {
+export function ShareModal({ vehicle, onClose, onDone, t }) {
   const [options, setOptions] = useState(null)
   const [busy, setBusy] = useState(false)
 
@@ -846,7 +846,7 @@ function ShareModal({ vehicle, onClose, onDone, t }) {
   )
 }
 
-function SellModal({ vehicle, onClose, onDone, t, fmt }) {
+export function SellModal({ vehicle, onClose, onDone, t, fmt }) {
   const [targetId, setTargetId] = useState("")
   const [price, setPrice] = useState("")
   const [players, setPlayers] = useState([])

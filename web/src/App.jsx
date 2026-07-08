@@ -1,15 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from "react"
 import { AnimatePresence } from "motion/react"
 import { fetchNui, useNuiEvent, isBrowser } from "./lib/nui"
-import GarageScreen from "./components/GarageScreen"
+import GarageScreen, { RenameModal, TransferModal, ShareModal, SellModal } from "./components/GarageScreen"
 import SpawnerScreen from "./components/SpawnerScreen"
 import ImpoundLotModal from "./components/ImpoundLotModal"
 import PrivateGaragesScreen from "./components/PrivateGaragesScreen"
 import CustomGaragesScreen from "./components/CustomGaragesScreen"
 import PlateModal from "./components/PlateModal"
 import SellOfferModal from "./components/SellOfferModal"
-import CinematicOverlay from "./components/CinematicOverlay"
+import CinematicOverlay, { CinematicWipe } from "./components/CinematicOverlay"
 import { Toast } from "./components/ui"
+import { makeFormatters, makeT } from "./lib/format"
 import { mockGarage, mockSpawner, mockImpoundLot, mockPrivGarages, mockCustomGarages, mockSellOffer, mockCinematic, mockLocale } from "./lib/mock"
 
 /** "#RRGGBB" / "#RGB" -> "r g b" triplet for the CSS accent variables. */
@@ -23,21 +24,90 @@ function hexToTriplet(hex) {
   return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`
 }
 
+function applyUiTheme(ui) {
+  if (!ui) return
+  const root = document.documentElement
+  const accent = hexToTriplet(ui.accent)
+  const accentText = hexToTriplet(ui.accentText)
+  if (accent) root.style.setProperty("--nex-accent", accent)
+  if (accentText) root.style.setProperty("--nex-accent-text", accentText)
+}
+
+/** Hosts the classic action modals (rename / transfer / share / sell) over
+    the cinematic scene. The Lua side grants NUI focus while one is open and
+    refreshes the cinematic when it reports back via nex:cinematicModalClosed. */
+function CinematicActionModals({ cineModal, onClose, flash }) {
+  if (!cineModal) return null
+
+  const t = makeT(cineModal.locale)
+  const fmt = makeFormatters(cineModal.format)
+  const done = (notice) => {
+    if (notice) flash(notice)
+    onClose()
+  }
+
+  return (
+    <>
+      {cineModal.kind === "rename" && (
+        <RenameModal
+          vehicle={cineModal.vehicle}
+          t={t}
+          onClose={onClose}
+          onSaved={(_plate, _patch, notice) => done(notice)}
+        />
+      )}
+      {cineModal.kind === "transfer" && (
+        <TransferModal
+          vehicle={cineModal.vehicle}
+          garageId={cineModal.garageId}
+          onClose={onClose}
+          onDone={(_plate, notice) => done(notice)}
+          t={t}
+          fmt={fmt}
+          transfers={cineModal.transfers}
+        />
+      )}
+      {cineModal.kind === "share" && (
+        <ShareModal vehicle={cineModal.vehicle} onClose={onClose} onDone={(notice) => done(notice)} t={t} />
+      )}
+      {cineModal.kind === "sell" && (
+        <SellModal
+          vehicle={cineModal.vehicle}
+          onClose={onClose}
+          onDone={(_plate, notice) => done(notice)}
+          t={t}
+          fmt={fmt}
+        />
+      )}
+    </>
+  )
+}
+
 export default function App() {
   const [view, setView] = useState(null)
   const [hidden, setHidden] = useState(false)
   const toastTimer = useRef(null)
   const [toast, setToast] = useState(null)
+  const [wipe, setWipe] = useState(null)
+  const [cineActions, setCineActions] = useState(null) // actions drawer inside the cinematic
+  const [cineModal, setCineModal] = useState(null) // action modal over the cinematic (owns NUI focus)
+
+  // The intro slice wipe lives outside the view state so it can cover the
+  // transition into the cinematic; it self-clears after the animation
+  useEffect(() => {
+    if (!wipe) return
+    const timer = setTimeout(() => setWipe(null), 1700)
+    return () => clearTimeout(timer)
+  }, [wipe])
+
+  const closeCineModal = useCallback(() => {
+    setCineModal(null)
+    fetchNui("nex:cinematicModalClosed")
+  }, [])
 
   // Apply the config-driven accent color whenever a screen opens
   useEffect(() => {
-    const ui = view?.data?.ui
-    if (!ui) return
-    const root = document.documentElement
-    const accent = hexToTriplet(ui.accent)
-    const accentText = hexToTriplet(ui.accentText)
-    if (accent) root.style.setProperty("--nex-accent", accent)
-    if (accentText) root.style.setProperty("--nex-accent-text", accentText)
+    applyUiTheme(view?.data?.ui)
   }, [view])
 
   const flash = useCallback((text) => {
@@ -61,11 +131,23 @@ export default function App() {
   useNuiEvent("nex:openSellOffer", (data) => setView({ type: "sellOffer", data }))
   useNuiEvent("nex:sellOfferEnded", () => setView((v) => (v?.type === "sellOffer" ? null : v)))
   useNuiEvent("nex:cinematicUpdate", (data) => setView({ type: "cinematic", data }))
-  useNuiEvent("nex:cinematicClose", () => setView((v) => (v?.type === "cinematic" ? null : v)))
+  useNuiEvent("nex:cinematicClose", () => {
+    setCineActions(null)
+    setCineModal(null)
+    setView((v) => (v?.type === "cinematic" ? null : v))
+  })
+  useNuiEvent("nex:cinematicActions", (data) => setCineActions(data?.open ? data : null))
+  useNuiEvent("nex:cinematicModal", (data) => setCineModal(data))
+  useNuiEvent("nex:cinematicWipe", (data) => {
+    applyUiTheme(data?.ui) // the wipe renders before any view carries the theme
+    setWipe(Date.now())
+  })
   useNuiEvent("nex:close", () => {
     setView(null)
     setToast(null)
     setHidden(false)
+    setCineActions(null)
+    setCineModal(null)
   })
   useNuiEvent("nex:hide", () => setHidden(true))
   useNuiEvent("nex:toast", (data) => {
@@ -76,6 +158,11 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e) => {
+      if (e.key === "Escape" && cineModal) {
+        // A cinematic action modal owns the focus — only close the modal
+        closeCineModal()
+        return
+      }
       if (e.key === "Escape" && view) close()
 
       // Browser-only shortcuts to preview each screen
@@ -87,12 +174,15 @@ export default function App() {
         if (e.key === "5") setView({ type: "plate", data: { plate: "APX4402", locale: mockLocale } })
         if (e.key === "6") setView({ type: "customGarages", data: mockCustomGarages })
         if (e.key === "7") setView({ type: "sellOffer", data: mockSellOffer })
-        if (e.key === "8") setView({ type: "cinematic", data: mockCinematic })
+        if (e.key === "8") {
+          setWipe(Date.now())
+          setTimeout(() => setView({ type: "cinematic", data: mockCinematic }), 550)
+        }
       }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [view, close])
+  }, [view, close, cineModal, closeCineModal])
 
   return (
     <div
@@ -116,12 +206,16 @@ export default function App() {
         {view?.type === "customGarages" && (
           <CustomGaragesScreen key="custom" data={view.data} onClose={close} flash={flash} />
         )}
-        {view?.type === "cinematic" && <CinematicOverlay key="cinematic" data={view.data} />}
+        {view?.type === "cinematic" && <CinematicOverlay key="cinematic" data={view.data} actions={cineActions} />}
       </AnimatePresence>
 
       <ImpoundLotModal open={view?.type === "impoundLot"} data={view?.data} onClose={close} flash={flash} />
       <PlateModal open={view?.type === "plate"} data={view?.data} onClose={close} flash={flash} />
       <SellOfferModal open={view?.type === "sellOffer"} data={view?.data} onClose={close} flash={flash} />
+
+      <CinematicActionModals cineModal={cineModal} onClose={closeCineModal} flash={flash} />
+
+      {wipe && <CinematicWipe key={wipe} />}
 
       <Toast notice={toast} position="top-center" />
     </div>
