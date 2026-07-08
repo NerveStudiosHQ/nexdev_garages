@@ -53,7 +53,13 @@ end
 ---@param props table|false
 function ApplyVehicleStats(vehicle, row, props)
   if props then
-    Nex.Bridge.Client.SetVehicleProperties(vehicle, props)
+    -- Corrupt/unexpected props must never abort the takeout — a thrown error
+    -- here would skip the plate/fuel/damage application below and strand the
+    -- calling flow entirely
+    local ok, err = pcall(Nex.Bridge.Client.SetVehicleProperties, vehicle, props)
+    if not ok then
+      debugPrint("ApplyVehicleStats: SetVehicleProperties failed:", err)
+    end
   end
 
   if row.plate then

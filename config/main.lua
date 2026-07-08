@@ -49,7 +49,7 @@ Nex.Config = {
   -- garages always keep the classic menu, and the classic panel still opens
   -- when nothing is parked here (so vehicles stored elsewhere stay manageable).
   CinematicGarage = {
-    enabled = false,
+    enabled = true,
     camera = {                            -- offsets relative to the previewed vehicle
       coords = vector3(3.0, 5.5, 0.3),    -- camera position offset
       focus = vector3(-0.75, 1.2, 0.0),   -- look-at offset
@@ -57,12 +57,14 @@ Nex.Config = {
     },
     transitionMs = 650,   -- camera blend into / out of the cinematic
     switchMs = 350,       -- camera interp when changing vehicles
-    screenEffects = true, -- vignette + bloom while browsing, bright pulse on exit
-    seatPlayer = true,    -- sit the player in the previewed vehicle's driver seat
+    screenEffects = true,   -- held vignette while browsing, bright pulse in/out
+    vignetteStrength = 1.0, -- 0.0 - 1.0 intensity of the held vignette
+    wipeTransition = true,  -- accent-edged wipe panel sweeping across on enter & exit
+    seatPlayer = true,      -- sit the player in the previewed vehicle's driver seat
   },
 
   -- ── Misc ────────────────────────────────────────────────────────────────────
   AutoRunSQL = true,                     -- run install/*.sql automatically on start
   ReturnToPreviousRoutingBucket = false, -- restore the player's bucket when leaving interiors
-  Debug = false,
+  Debug = true,
 }

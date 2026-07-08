@@ -175,7 +175,7 @@ end
 -- Open garage entrypoint (zones, targets, radial menu, other resources)
 --
 
-RegisterNetEvent("nex_garages:client:open-garage", function(garageId, vehicleType, _)
+RegisterNetEvent("nex_garages:client:open-garage", function(garageId, vehicleType, forceClassic)
   if uiOpen or IsCinematicGarageOpen() then return end
 
   if Nex.Bridge.Client.IsPlayerDead() then
@@ -253,8 +253,9 @@ RegisterNetEvent("nex_garages:client:open-garage", function(garageId, vehicleTyp
   if not result then return end
 
   -- Falls back to the classic panel when nothing is browsable (empty garage,
-  -- or only vehicles parked elsewhere / impounded)
-  if Nex.Config.CinematicGarage and Nex.Config.CinematicGarage.enabled then
+  -- or only vehicles parked elsewhere / impounded). forceClassic is how the
+  -- cinematic's Manage key requests the full panel.
+  if Nex.Config.CinematicGarage and Nex.Config.CinematicGarage.enabled and not forceClassic then
     local opened = OpenCinematicGarage(garageId, garage, result.vehicles or {}, {
       locale = getUiLocale(),
       format = getUiFormat(),

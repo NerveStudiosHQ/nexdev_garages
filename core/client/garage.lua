@@ -240,11 +240,15 @@ local function clearTrackBlip()
   activeTrackBlip = nil
 end
 
+-- Waypoint + blip only — reused by the cinematic actions drawer, which must
+-- not close the UI afterwards
 ---@param plate string
-function TrackVehicle(plate)
+---@return boolean tracked
+function TrackVehicleBlip(plate)
   local coords = lib.callback.await("nex_garages:server:get-vehicle-coords", false, plate)
   if not coords then
-    return Nex.Bridge.Client.Notify(Locale.vehicleNotInGarage, "error")
+    Nex.Bridge.Client.Notify(Locale.vehicleNotInGarage, "error")
+    return false
   end
 
   local cfg = Nex.Config.Features and Nex.Config.Features.trackBlip
@@ -310,7 +314,14 @@ function TrackVehicle(plate)
     Nex.Bridge.Client.Notify(Locale.vehicleTrackBlipSet or "Vehicle marked on your map", "success")
   end
 
-  CloseNui()
+  return true
+end
+
+---@param plate string
+function TrackVehicle(plate)
+  if TrackVehicleBlip(plate) then
+    CloseNui()
+  end
 end
 
 RegisterNetEvent("nex_garages:client:track-vehicle", function(plate)

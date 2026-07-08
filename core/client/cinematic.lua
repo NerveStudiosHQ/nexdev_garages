@@ -15,26 +15,41 @@ local spawnCandidates = nil -- full garage.spawn list for the real takeout spawn
 local list = {} -- { { row = DB row, ui = mapped UI payload }, ... }
 local index = 1
 local currentGarageId = nil
+local currentGarageType = "personal"
+local canGoInside = false
 local uiCtx = nil -- { locale, format, ui } built by app.lua for the overlay
+
+-- "browse" = cycling vehicles, "actions" = the actions drawer is open,
+-- "modal" = an action modal owns NUI focus and the loop idles
+local mode = "browse"
+local actionItems = {}
+local actionIndex = 1
 local originalPos = nil -- ped position before being seated in the preview
 local originalHeading = 0.0
 
-local SCREEN_FX = "MinigameTransitionIn" -- looped: vignette + bloom while active
+local SCREEN_FX = "MinigameTransitionIn" -- entry pulse (bright flash)
+local VIGNETTE_TIMECYCLE = "MP_job_load" -- held vignette for the whole cinematic
+local WIPE_COVER_MS = 550 -- when the intro slice wipe fully covers the screen (matches the overlay timing)
+local enterBlendOverride = nil -- 0 = hard-cut the camera behind the wipe cover
 
 local function cinematicConfig()
   return Nex.Config.CinematicGarage or {}
 end
 
--- Vignette + bloom held for the whole cinematic; a second pulse flashes the
--- transition back out
+-- Bright pulse on entry, then a timecycle vignette that HOLDS for the whole
+-- cinematic (animpostfx effects fade out on their own even when looped);
+-- a second pulse flashes the transition back out
 local function startScreenEffects()
   if cinematicConfig().screenEffects == false then return end
   AnimpostfxPlay(SCREEN_FX, 0, true)
+  SetTimecycleModifier(VIGNETTE_TIMECYCLE)
+  SetTimecycleModifierStrength(tonumber(cinematicConfig().vignetteStrength) or 1.0)
 end
 
 local function stopScreenEffects()
   if cinematicConfig().screenEffects == false then return end
   AnimpostfxStop(SCREEN_FX)
+  ClearTimecycleModifier()
   AnimpostfxPlay("MinigameTransitionOut", 0, false)
 end
 
@@ -43,16 +58,31 @@ local function sendOverlay(action, data)
   SendNUIMessage({ action = action, data = data })
 end
 
+-- One panel sweeping across the whole screen; used on the way in AND out.
+-- Returns true once the screen is fully covered.
+local function playWipeAndWaitForCover()
+  if cinematicConfig().wipeTransition == false then return false end
+  sendOverlay("nex:cinematicWipe", { ui = uiCtx and uiCtx.ui or nil })
+  Wait(WIPE_COVER_MS)
+  return true
+end
+
 local function pushOverlayUpdate()
   local entry = list[index]
   if not entry then return end
 
+  local cfg = cinematicConfig()
   local payload = {
     vehicle = entry.ui,
     index = index,
     total = #list,
     garageLabel = currentGarageId,
     returnCost = Nex.Config.Retrieval.returnCost or 0,
+    -- The heavy black vignette is drawn by the overlay (CEF can't blur game
+    -- pixels, so a deep soft gradient is the reliable way to get the look)
+    effects = {
+      vignette = cfg.screenEffects ~= false and (tonumber(cfg.vignetteStrength) or 1.0) or 0,
+    },
   }
   if uiCtx then
     payload.locale = uiCtx.locale
@@ -63,12 +93,57 @@ local function pushOverlayUpdate()
   sendOverlay("nex:cinematicUpdate", payload)
 end
 
+-- Same interior availability rule as the classic panel
+---@param garage table
+---@return boolean
+local function computeCanGoInside(garage)
+  if (garage.type or "car") ~= "car" then return false end
+  local garageType = garage.garageType or "personal"
+  if garageType == "personal" then return Nex.Config.PublicGarages.interiors == true end
+  if garageType == "private" then return Nex.Config.PrivateGarages.interiors == true end
+  if garageType == "job" then return Nex.Config.JobGarages.interiors == true end
+  if garageType == "gang" then return Nex.Config.GangGarages.interiors == true end
+  return false
+end
+
+-- Map + filter + sort the server rows into browsable entries. Only vehicles
+-- that can be taken out here (parked / left out) are previewable.
+---@param rows table[]
+---@return table entries
+local function buildEntries(rows)
+  local entries = {}
+  for _, row in ipairs(rows) do
+    local ui = MapVehiclesForUi({ row })[1]
+    if ui and (ui.state == "here" or ui.state == "out") then
+      entries[#entries + 1] = { row = row, ui = ui }
+    end
+  end
+
+  -- Same ordering as the panel UI: pinned first, then by name
+  table.sort(entries, function(a, b)
+    if a.ui.pinned ~= b.ui.pinned then return a.ui.pinned end
+    return a.ui.name < b.ui.name
+  end)
+
+  return entries
+end
+
 --
 -- Preview vehicle
 --
 
 local function deletePreview()
   if not previewVehicle then return end
+
+  -- Deleting a vehicle with the player still seated leaves the ped's vehicle
+  -- task pointing at a dead entity — the next car then ignores forward input
+  -- (drives in reverse only). Unfreeze first so the ped leaves a normal
+  -- vehicle, then eject instantly before deleting.
+  if DoesEntityExist(previewVehicle) and GetPedInVehicleSeat(previewVehicle, -1) == cache.ped then
+    FreezeEntityPosition(previewVehicle, false)
+    ClearPedTasksImmediately(cache.ped)
+  end
+
   DeleteVehicleEntity(previewVehicle)
   previewVehicle = nil
 end
@@ -104,9 +179,11 @@ local function spawnPreview(entry)
   if props then
     pcall(Nex.Bridge.Client.SetVehicleProperties, vehicle, props)
   end
-  if entry.ui.plate then
-    SetVehicleNumberPlateText(vehicle, entry.ui.plate)
-  end
+
+  -- Deliberately NOT the real plate: fuel and key resources key their state
+  -- by plate, and the preview must never contaminate the real vehicle's
+  -- fuel/keys/lock state (the HUD shows the real plate from the payload)
+  SetVehicleNumberPlateText(vehicle, "NEX PREV")
 
   SetModelAsNoLongerNeeded(hash)
   previewVehicle = vehicle
@@ -160,7 +237,9 @@ local function pointCameraAt(vehicle, interpMs)
     if cam and DoesCamExist(cam) then DestroyCam(cam, false) end
     SetCamActive(newCam, true)
     if entering then
-      RenderScriptCams(true, true, cfg.transitionMs or 650, true, true)
+      local blend = enterBlendOverride or cfg.transitionMs or 650
+      enterBlendOverride = nil
+      RenderScriptCams(true, blend > 0, blend, true, true)
     end
   end
 
@@ -196,24 +275,37 @@ local function showIndex(newIndex, step, interpMs)
   return false
 end
 
----@param blendMs? number camera blend back to gameplay; 0 = instant cut
----@param pedStays? boolean true after a successful takeout — the ped is in the real vehicle
-local function closeCinematic(blendMs, pedStays)
+---@param alreadyCovered? boolean an exit wipe is already covering the screen
+local function closeCinematic(alreadyCovered)
   if not active then return end
+
+  -- Keep the loops alive (controls disabled, input swallowed) until the wipe
+  -- covers the screen, then tear everything down behind it
+  busy = true
+  local covered = alreadyCovered or playWipeAndWaitForCover()
+
   active = false
   busy = false
+  EnableAllControlActions(0) -- clear this frame's disables immediately
+
+  -- Never leave NUI focus or the actions drawer behind
+  if mode == "modal" then SetNuiFocus(false, false) end
+  mode = "browse"
+  actionItems = {}
+  actionIndex = 1
 
   deletePreview()
-  if not pedStays then restorePlayerPosition() end
+  restorePlayerPosition()
   originalPos = nil
 
   stopScreenEffects()
   sendOverlay("nex:cinematicClose")
 
-  if blendMs == 0 then
+  if covered then
+    -- The wipe hides the transition — hard cut back to gameplay
     RenderScriptCams(false, false, 0, true, true)
   else
-    RenderScriptCams(false, true, blendMs or cinematicConfig().transitionMs or 650, true, true)
+    RenderScriptCams(false, true, cinematicConfig().transitionMs or 650, true, true)
   end
 
   if cam and DoesCamExist(cam) then DestroyCam(cam, false) end
@@ -248,19 +340,221 @@ local function confirmTakeout()
     return
   end
 
-  -- The preview occupies the spawn point — clear it before the real spawn
-  deletePreview()
+  -- Sweep the wipe across, then tear the cinematic down COMPLETELY before
+  -- spawning: the real takeout runs exactly like the classic flow — clean
+  -- ped state, no frozen preview, no script cam, no cinematic loops
+  local covered = playWipeAndWaitForCover()
+  closeCinematic(covered)
+
+  -- Let the eject/teleport/loop-shutdown settle for a few frames (all behind
+  -- the wipe) — warping the ped in the same frame it left the deleted preview
+  -- leaves a broken in-vehicle task that eats the accelerate input
+  Wait(200)
 
   local spawned = SpawnOwnedVehicle(resp.row, points, resp.origin or "personal")
   if not spawned then
     TriggerServerEvent("nex_garages:server:takeout-failed", entry.ui.plate, garageId, resp.charged or 0)
-    Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
-    return closeCinematic()
+    return Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
+  end
+
+  -- Belt and braces: assert a clean driver-seat state with the instant
+  -- native (no task involved) and re-assert the engine
+  if not Nex.Config.Spawning.dontPutPlayerInVehicle then
+    Wait(100)
+    if GetPedInVehicleSeat(spawned, -1) ~= cache.ped then
+      ClearPedTasksImmediately(cache.ped)
+      SetPedIntoVehicle(cache.ped, spawned, -1)
+    end
+    SetVehicleEngineOn(spawned, true, true, false)
   end
 
   TriggerEvent("nex_garages:client:TakeOutVehicle:config", spawned, resp.row, resp.origin or "personal")
-  closeCinematic(800, true)
 end
+
+--
+-- Actions drawer: every management feature from the classic panel, natively
+-- inside the cinematic. UP opens the drawer, UP/DOWN navigate, ENTER runs the
+-- selected action. Instant actions (pin / repair / track / go inside) execute
+-- in place; input actions (transfer / share / sell / rename) hand NUI focus
+-- to the regular themed modals over the cinematic scene, then return here.
+--
+
+local function transfersUiPayload()
+  local allowed = currentGarageType == "personal" or currentGarageType == "private"
+  return {
+    betweenGarages = Nex.Config.Transfers.betweenGarages and allowed or false,
+    betweenPlayers = Nex.Config.Transfers.betweenPlayers and allowed or false,
+    cost = Nex.Config.Transfers.garageCost or 0,
+  }
+end
+
+---@param entry table { row, ui }
+---@return table items { { id, label, cost? }, ... }
+local function buildActions(entry)
+  local features = Nex.Config.Features or {}
+  local transfers = transfersUiPayload()
+  local ui = entry.ui
+  local items = {}
+
+  if ui.canPin and features.pins and features.pins.enabled ~= false then
+    items[#items + 1] = { id = "pin", label = ui.pinned and Locale.unpinVehicle or Locale.pinVehicle }
+  end
+  if ui.canRepair and features.repair and features.repair.enabled ~= false then
+    items[#items + 1] = { id = "repair", label = Locale.repairVehicle, cost = ui.repairCost }
+  end
+  if ui.state == "out" and features.trackBlip and features.trackBlip.enabled ~= false then
+    items[#items + 1] = { id = "track", label = Locale.track }
+  end
+  if ui.state == "here" and ui.canTransfer and (transfers.betweenGarages or transfers.betweenPlayers) then
+    items[#items + 1] = { id = "transfer", label = Locale.vehicleTransfer }
+  end
+  if ui.canShare and features.sharedAccess and features.sharedAccess.enabled ~= false then
+    items[#items + 1] = { id = "share", label = Locale.shareVehicle }
+  end
+  if ui.state == "here" and ui.canSell and features.sellVehicle and features.sellVehicle.enabled ~= false then
+    items[#items + 1] = { id = "sell", label = Locale.sellVehicle }
+  end
+  if ui.canRename then
+    items[#items + 1] = { id = "rename", label = Locale.renameVehicle }
+  end
+  if canGoInside then
+    items[#items + 1] = { id = "goInside", label = Locale.goInside }
+  end
+
+  return items
+end
+
+local function sendActionsOverlay()
+  sendOverlay("nex:cinematicActions", { open = true, items = actionItems, selected = actionIndex })
+end
+
+local function closeActionsDrawer()
+  mode = "browse"
+  sendOverlay("nex:cinematicActions", { open = false })
+end
+
+local function openActionsDrawer()
+  local entry = list[index]
+  if not entry then return end
+
+  actionItems = buildActions(entry)
+  if #actionItems == 0 then return end
+
+  actionIndex = 1
+  mode = "actions"
+  sendActionsOverlay()
+end
+
+---@param step integer 1 | -1
+local function moveActionSelection(step)
+  if #actionItems == 0 then return end
+  actionIndex = actionIndex + step
+  if actionIndex > #actionItems then actionIndex = 1 end
+  if actionIndex < 1 then actionIndex = #actionItems end
+  sendActionsOverlay()
+end
+
+-- Re-fetch the garage after an action so names, condition, shares and
+-- ownership are always current; keeps the same vehicle selected when it is
+-- still here, closes cleanly when the garage emptied out
+local function refreshList()
+  if not active then return end
+
+  local result = lib.callback.await("nex_garages:server:get-garage-vehicles", false, currentGarageId)
+  local entries = buildEntries(result and result.vehicles or {})
+
+  if #entries == 0 then
+    return closeCinematic()
+  end
+
+  local currentPlate = list[index] and list[index].ui.plate
+  list = entries
+  index = 1
+  for i, entry in ipairs(entries) do
+    if entry.ui.plate == currentPlate then
+      index = i
+      break
+    end
+  end
+
+  deletePreview()
+  if not showIndex(index, 1, 0) then
+    closeCinematic()
+  end
+end
+
+---@param kind "transfer" | "share" | "sell" | "rename"
+---@param entry table { row, ui }
+local function openActionModal(kind, entry)
+  mode = "modal"
+  sendOverlay("nex:cinematicActions", { open = false })
+
+  local payload = {
+    kind = kind,
+    vehicle = entry.ui,
+    garageId = currentGarageId,
+    transfers = transfersUiPayload(),
+  }
+  if uiCtx then
+    payload.locale = uiCtx.locale
+    payload.format = uiCtx.format
+    payload.ui = uiCtx.ui
+  end
+
+  sendOverlay("nex:cinematicModal", payload)
+  SetNuiFocus(true, true)
+end
+
+local function runAction()
+  local entry = list[index]
+  local item = actionItems[actionIndex]
+  if not entry or not item then return end
+
+  if item.id == "pin" then
+    busy = true
+    local resp = lib.callback.await("nex_garages:server:pin-vehicle", false, entry.ui.plate, not entry.ui.pinned)
+    busy = false
+    if resp and resp.ok then
+      entry.ui.pinned = resp.pinned == true
+      actionItems = buildActions(entry)
+      if actionIndex > #actionItems then actionIndex = #actionItems end
+      sendActionsOverlay()
+    elseif resp and resp.notice then
+      Nex.Bridge.Client.Notify(resp.notice, "error")
+    end
+  elseif item.id == "repair" then
+    busy = true
+    local resp = lib.callback.await("nex_garages:server:repair-vehicle", false, entry.ui.plate)
+    busy = false
+    if resp and resp.notice then
+      Nex.Bridge.Client.Notify(resp.notice, resp.ok and "success" or "error")
+    end
+    if resp and resp.ok then
+      closeActionsDrawer()
+      refreshList() -- respawn the preview so the repaired body is visible
+    end
+  elseif item.id == "track" then
+    busy = true
+    TrackVehicleBlip(entry.ui.plate)
+    busy = false
+  elseif item.id == "goInside" then
+    local garageId = currentGarageId
+    closeCinematic()
+    EnterGarageInterior(garageId)
+  elseif item.id == "transfer" or item.id == "share" or item.id == "sell" or item.id == "rename" then
+    openActionModal(item.id, entry)
+  end
+end
+
+-- The overlay posts this when an action modal closes (done or cancelled)
+RegisterNUICallback("nex:cinematicModalClosed", function(_, cb)
+  cb({})
+  SetNuiFocus(false, false)
+  if not active then return end
+  mode = "browse"
+  busy = false
+  refreshList()
+end)
 
 -- Per-frame loops while the cinematic is up. Control disabling gets its own
 -- dedicated thread: the input handlers below can yield for seconds (model
@@ -276,19 +570,43 @@ local function controlLoop()
 
   CreateThread(function()
     while active do
-      if not busy then
-        if IsDisabledControlJustPressed(0, 174) then -- LEFT
-          busy = true
-          showIndex(index - 1, -1, cinematicConfig().switchMs or 350)
-          busy = false
-        elseif IsDisabledControlJustPressed(0, 175) then -- RIGHT
-          busy = true
-          showIndex(index + 1, 1, cinematicConfig().switchMs or 350)
-          busy = false
-        elseif IsDisabledControlJustPressed(0, 191) or IsDisabledControlJustPressed(0, 38) then -- ENTER / E
-          confirmTakeout()
-        elseif IsDisabledControlJustPressed(0, 177) or IsDisabledControlJustPressed(0, 200) then -- BACKSPACE / ESC
-          closeCinematic()
+      if not busy and mode ~= "modal" then
+        if mode == "browse" then
+          if IsDisabledControlJustPressed(0, 174) then -- LEFT
+            busy = true
+            showIndex(index - 1, -1, cinematicConfig().switchMs or 350)
+            busy = false
+          elseif IsDisabledControlJustPressed(0, 175) then -- RIGHT
+            busy = true
+            showIndex(index + 1, 1, cinematicConfig().switchMs or 350)
+            busy = false
+          elseif IsDisabledControlJustPressed(0, 172) then -- UP
+            openActionsDrawer()
+          elseif IsDisabledControlJustPressed(0, 191) or IsDisabledControlJustPressed(0, 38) then -- ENTER / E
+            -- An error mid-takeout must never leave the cinematic half-open
+            -- (stuck controls, dead store prompt) — always tear down
+            local ok, err = pcall(confirmTakeout)
+            if not ok then
+              debugPrint("cinematic: confirm takeout failed:", err)
+              pcall(closeCinematic)
+            end
+          elseif IsDisabledControlJustPressed(0, 177) or IsDisabledControlJustPressed(0, 200) then -- BACKSPACE / ESC
+            closeCinematic()
+          end
+        elseif mode == "actions" then
+          if IsDisabledControlJustPressed(0, 172) then -- UP
+            moveActionSelection(-1)
+          elseif IsDisabledControlJustPressed(0, 173) then -- DOWN
+            moveActionSelection(1)
+          elseif IsDisabledControlJustPressed(0, 191) or IsDisabledControlJustPressed(0, 38) then -- ENTER / E
+            local ok, err = pcall(runAction)
+            if not ok then
+              debugPrint("cinematic: action failed:", err)
+              pcall(closeCinematic)
+            end
+          elseif IsDisabledControlJustPressed(0, 177) or IsDisabledControlJustPressed(0, 200) then -- BACKSPACE / ESC
+            closeActionsDrawer()
+          end
         end
       end
 
@@ -312,30 +630,29 @@ function OpenCinematicGarage(garageId, garage, rows, ctx)
   -- Only vehicles that can actually be taken out here are browsable; when
   -- nothing qualifies (empty garage, or only vehicles parked elsewhere /
   -- impounded) the classic panel handles it instead
-  local entries = {}
-  for _, row in ipairs(rows) do
-    local ui = MapVehiclesForUi({ row })[1]
-    if ui and (ui.state == "here" or ui.state == "out") then
-      entries[#entries + 1] = { row = row, ui = ui }
-    end
-  end
-
+  local entries = buildEntries(rows)
   if #entries == 0 then
     return false
   end
-
-  -- Same ordering as the panel UI: pinned first, then by name
-  table.sort(entries, function(a, b)
-    if a.ui.pinned ~= b.ui.pinned then return a.ui.pinned end
-    return a.ui.name < b.ui.name
-  end)
 
   spawnPoint = FindFreeSpawnPoint(garage.spawn)
   spawnCandidates = garage.spawn
   list = entries
   index = 1
   currentGarageId = garageId
+  currentGarageType = garage.garageType or "personal"
+  canGoInside = computeCanGoInside(garage)
   uiCtx = ctx
+  mode = "browse"
+  actionItems = {}
+  actionIndex = 1
+
+  -- Entry wipe: the panel covers the screen, we set everything up behind it,
+  -- and the reveal lands straight on the cinematic shot (hard camera cut
+  -- instead of a visible blend)
+  if playWipeAndWaitForCover() then
+    enterBlendOverride = 0
+  end
 
   local pedCoords = GetEntityCoords(cache.ped)
   originalPos = vector3(pedCoords.x, pedCoords.y, pedCoords.z)
@@ -347,7 +664,7 @@ function OpenCinematicGarage(garageId, garage, rows, ctx)
   startScreenEffects()
 
   if not showIndex(1, 1, 0) then
-    closeCinematic(0)
+    closeCinematic()
     return false
   end
 
@@ -368,6 +685,7 @@ AddEventHandler("onResourceStop", function(resource)
   deletePreview()
   restorePlayerPosition()
   AnimpostfxStop(SCREEN_FX)
+  ClearTimecycleModifier()
   RenderScriptCams(false, false, 0, true, true)
   DestroyAllCams(true)
 end)
