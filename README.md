@@ -47,6 +47,9 @@ the files from `install/` for your framework instead.
 - **Economy** — store fees, retrieval costs, capacity limits and
   society-fund payments for job garages
 - **Interiors** — walkable underground garage interiors ("go inside")
+- **Cinematic garage mode (beta)** — optional in-world browser that replaces
+  the list menu: preview your stored vehicles behind a cinematic camera,
+  cycle with the arrow keys, and drive straight out
 - **Extras** — job vehicle spawner with livery/extra setup, vehicle class
   restrictions per garage, audit log, Discord webhooks, nickname word filter,
   phone app integration, vehicle thumbnails via CDN
