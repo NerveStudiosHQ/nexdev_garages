@@ -37,6 +37,30 @@ Nex.Config = {
   -- ── Framework ───────────────────────────────────────────────────────────────
   Framework = "auto", -- "auto" | "QBCore" | "Qbox" | "ESX"
 
+  -- ── UI theme ────────────────────────────────────────────────────────────────
+  UI = {
+    accentColor = "#0084ff",     -- buttons, highlights, progress bars, active states
+    accentTextColor = "#000000", -- text on accent-colored surfaces
+  },
+
+  -- ── Cinematic garage (in-world vehicle browser) ─────────────────────────────
+  -- Replaces the garage list menu: browse stored vehicles with the arrow keys,
+  -- E / ENTER drives, BACKSPACE / ESC exits. Impound lots and job spawner
+  -- garages always keep the classic menu, and the classic panel still opens
+  -- when nothing is parked here (so vehicles stored elsewhere stay manageable).
+  CinematicGarage = {
+    enabled = false,
+    camera = {                            -- offsets relative to the previewed vehicle
+      coords = vector3(3.0, 5.5, 0.3),    -- camera position offset
+      focus = vector3(-0.75, 1.2, 0.0),   -- look-at offset
+      fov = 35.0,
+    },
+    transitionMs = 650,   -- camera blend into / out of the cinematic
+    switchMs = 350,       -- camera interp when changing vehicles
+    screenEffects = true, -- vignette + bloom while browsing, bright pulse on exit
+    seatPlayer = true,    -- sit the player in the previewed vehicle's driver seat
+  },
+
   -- ── Misc ────────────────────────────────────────────────────────────────────
   AutoRunSQL = true,                     -- run install/*.sql automatically on start
   ReturnToPreviousRoutingBucket = false, -- restore the player's bucket when leaving interiors

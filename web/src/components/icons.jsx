@@ -2,6 +2,8 @@ import React from "react"
 import {
   LuSearch,
   LuX,
+  LuArrowLeft,
+  LuArrowRight,
   LuWarehouse,
   LuHouse,
   LuTriangleAlert,
@@ -25,6 +27,8 @@ import {
 const ICONS = {
   search: LuSearch,
   close: LuX,
+  "arrow-left": LuArrowLeft,
+  "arrow-right": LuArrowRight,
   garage: LuWarehouse,
   home: LuHouse,
   warning: LuTriangleAlert,

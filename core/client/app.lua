@@ -33,6 +33,10 @@ function OpenNui(action, data)
   data = data or {}
   data.locale = getUiLocale()
   data.format = getUiFormat()
+  data.ui = {
+    accent = Nex.Config.UI and Nex.Config.UI.accentColor or nil,
+    accentText = Nex.Config.UI and Nex.Config.UI.accentTextColor or nil,
+  }
 
   uiOpen = true
   SetNuiFocus(true, true)
@@ -172,7 +176,7 @@ end
 --
 
 RegisterNetEvent("nex_garages:client:open-garage", function(garageId, vehicleType, _)
-  if uiOpen then return end
+  if uiOpen or IsCinematicGarageOpen() then return end
 
   if Nex.Bridge.Client.IsPlayerDead() then
     return Nex.Bridge.Client.Notify(Locale.playerIsDead, "error")
@@ -248,6 +252,20 @@ RegisterNetEvent("nex_garages:client:open-garage", function(garageId, vehicleTyp
   local result = lib.callback.await("nex_garages:server:get-garage-vehicles", false, garageId)
   if not result then return end
 
+  -- Falls back to the classic panel when nothing is browsable (empty garage,
+  -- or only vehicles parked elsewhere / impounded)
+  if Nex.Config.CinematicGarage and Nex.Config.CinematicGarage.enabled then
+    local opened = OpenCinematicGarage(garageId, garage, result.vehicles or {}, {
+      locale = getUiLocale(),
+      format = getUiFormat(),
+      ui = {
+        accent = Nex.Config.UI and Nex.Config.UI.accentColor or nil,
+        accentText = Nex.Config.UI and Nex.Config.UI.accentTextColor or nil,
+      },
+    })
+    if opened then return end
+  end
+
   local canGoInside = false
   if garage.garageType == "personal" and Nex.Config.PublicGarages.interiors then canGoInside = true end
   if garage.garageType == "private" and Nex.Config.PrivateGarages.interiors then canGoInside = true end
@@ -277,11 +295,42 @@ RegisterNetEvent("nex_garages:client:open-garage", function(garageId, vehicleTyp
 end)
 
 --
+-- Incoming vehicle sell offer (buyer side): pop the confirmation UI
+--
+
+local sellOfferActive = false
+
+RegisterNetEvent("nex_garages:client:sell-offer", function(data)
+  -- Never steal NUI focus while the cinematic browser owns the screen —
+  -- auto-decline so the seller isn't left waiting for the timeout
+  if IsCinematicGarageOpen() then
+    lib.callback.await("nex_garages:server:sell-offer-respond", false, false)
+    return
+  end
+
+  sellOfferActive = true
+  OpenNui("nex:openSellOffer", data)
+end)
+
+RegisterNetEvent("nex_garages:client:sell-offer-ended", function()
+  if not sellOfferActive then return end
+  sellOfferActive = false
+  CloseNui()
+end)
+
+RegisterNUICallback("nex:sellOfferRespond", function(body, cb)
+  sellOfferActive = false
+  local resp = lib.callback.await("nex_garages:server:sell-offer-respond", false, body.accept == true)
+  cb(resp or { ok = false })
+end)
+
+--
 -- NUI callbacks (delegate to functions defined in the other client files)
 --
 
 RegisterNUICallback("nex:close", function(_, cb)
   uiOpen = false
+  sellOfferActive = false
   SetNuiFocus(false, false)
   cb({})
 end)

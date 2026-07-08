@@ -81,6 +81,14 @@ export const mockLocale = {
   no: "No",
   cancel: "Cancel",
   selectPlaceholder: "Select...",
+  vehicleSellOfferSent: "Purchase offer sent to %{value}",
+  sellOfferTitle: "Purchase offer",
+  sellOfferBody: "%{value} wants to sell you a vehicle. Accepting charges the price to your cash or bank.",
+  sellOfferVehicle: "Vehicle",
+  sellOfferPrice: "Price",
+  sellOfferAccept: "Buy vehicle",
+  sellOfferDecline: "Decline",
+  sellOfferExpiresIn: "Offer expires in %{value}s",
   car: "Car",
   air: "Air",
   sea: "Sea",
@@ -107,6 +115,11 @@ export const mockLocale = {
   vehicleClassesHint: "Leave empty to allow all classes. Based on fInitialDriveMaxFlatVel handling speed.",
   allVehicleClasses: "All classes",
   vehicleClassNotAllowedError: "This garage does not accept %{value} class vehicles",
+  filterOut: "Left out",
+  mileage: "Mileage",
+  cinematicBrowse: "Browse",
+  cinematicDrive: "Drive",
+  cinematicExit: "Close",
 }
 
 export const mockGarage = {
@@ -190,6 +203,26 @@ export const mockPrivGarages = {
     { id: 1, identifier: "ABCD1234", name: "John Doe" },
     { id: 2, identifier: "EFGH5678", name: "Jane Smith" },
   ],
+}
+
+export const mockSellOffer = {
+  sellerName: "Ray Whitmore",
+  vehicleName: "Sultan RS",
+  plate: "APX4402",
+  price: 68500,
+  timeoutSeconds: 30,
+  locale: mockLocale,
+  format: { locale: "en-US", currency: "USD" },
+}
+
+export const mockCinematic = {
+  vehicle: { plate: "APX4402", name: "Sultan RS", defaultName: "Sultan RS", model: "sultanrs", fuel: 76, engine: 92, body: 88, state: "here", location: "Legion Square", impound: false, canTransfer: true, canRename: true, isOwner: true, mileage: 423, image: false, speedClass: "B", speedClassLabel: "B Class" },
+  index: 2,
+  total: 5,
+  garageLabel: "Legion Square",
+  returnCost: 2500,
+  locale: mockLocale,
+  format: { locale: "en-US", currency: "USD" },
 }
 
 export const mockCustomGarages = {

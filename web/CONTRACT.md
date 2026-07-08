@@ -11,6 +11,10 @@ Single source of truth between `core/client/app.lua` and the React app.
 | `nex:openImpoundLot` | `{ plate, model, name, lots: string[], timeOptions: number[], locale, format }` | police `iv` command modal |
 | `nex:openPrivateGarages` | `{ garages: PrivGarage[], players: Player[], locale, format }` | `/privategarages` admin UI |
 | `nex:openPlateModal` | `{ plate, locale }` | `/vplate` admin modal |
+| `nex:openSellOffer` | `{ sellerName, vehicleName, plate, price, timeoutSeconds, locale, format }` | buyer-side confirmation for an incoming vehicle sale |
+| `nex:sellOfferEnded` | – | dismiss the sell-offer modal (expired / seller left); other views unaffected |
+| `nex:cinematicUpdate` | `{ vehicle: Vehicle, index, total, garageLabel, returnCost, locale, format, ui }` | cinematic garage browser HUD (open + every vehicle switch); overlay only — NUI focus is never taken, input stays in-game |
+| `nex:cinematicClose` | – | dismiss the cinematic overlay; other views unaffected |
 | `nex:close` | – | force-close UI |
 
 ### GaragePayload
@@ -68,6 +72,8 @@ Single source of truth between `core/client/app.lua` and the React app.
 | `nex:privGarage:delete` | `{ id }` | `{ ok, garages }` |
 | `nex:privGarage:getCoords` | `{}` | `{ x,y,z,h }` current player position |
 | `nex:plateConfirm` | `{ plate, newPlate }` | `{ ok, notice? }` |
+| `nex:sellVehicle` | `{ plate, targetId, price }` | `{ ok, pending?, notice? }` — `pending` = offer sent, buyer must accept before ownership/money move |
+| `nex:sellOfferRespond` | `{ accept: boolean }` | `{ ok, notice? }` — buyer answers the `nex:openSellOffer` popup; accept charges cash or bank |
 
 Escape key: UI listens for `keydown Escape` → posts `nex:close`.
 

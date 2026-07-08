@@ -83,6 +83,10 @@ local function currentPromptFor(garage, drivingVehicle)
 end
 
 local function onZoneTick(garageId, garage)
+  -- The cinematic browser seats the ped in preview vehicles — without this
+  -- guard the tick would flip the prompt to "store vehicle" mid-cinematic
+  if IsCinematicGarageOpen and IsCinematicGarageOpen() then return end
+
   local drivingVehicle = cache.vehicle and GetPedInVehicleSeat(cache.vehicle, -1) == cache.ped or false
   local control = currentPromptFor(garage, drivingVehicle)
 
@@ -118,6 +122,12 @@ local function onZoneLeave(garageId)
   else
     Nex.Bridge.Client.HideTextUI()
   end
+  promptState = nil
+end
+
+-- Lets other files (cinematic.lua) force the prompt to re-show on the next
+-- zone tick after they hid the TextUI themselves.
+function ResetGaragePrompt()
   promptState = nil
 end
 
