@@ -201,15 +201,18 @@ local function validateStore(src, plate, garageId, model)
   end
 
   if garage.garageType == "impound" then
+    debugPrint("store rejected: target is an impound lot", garageId)
     return { ok = false, notice = Locale.vehicleStoreError }
   end
 
   local row = Nex.DB.GetVehicleByPlate(plate)
   if not row then
+    debugPrint("store rejected: no DB row for plate", plate)
     return { ok = false, notice = Locale.vehicleNotOwnedError }
   end
 
   if row.impound == 1 then
+    debugPrint("store rejected: vehicle is flagged impounded", plate)
     return { ok = false, notice = Locale.vehicleStoreError }
   end
 
@@ -229,6 +232,7 @@ local function validateStore(src, plate, garageId, model)
     local personalOk = (garage.garageType == "job" and garage.vehiclesType == "owned")
       or (garage.garageType == "gang" and garage.vehiclesType == "personal")
     if not personalOk then
+      debugPrint("store rejected: personal vehicle in society garage", garageId, garage.garageType)
       return { ok = false, notice = Locale.vehicleStoreError }
     end
   end
@@ -240,6 +244,8 @@ local function validateStore(src, plate, garageId, model)
       local rowHash = type(rowModel) == "number" and rowModel or joaat(rowModel)
       local entHash = type(model) == "number" and model or joaat(model)
       if rowHash ~= entHash then
+        debugPrint(("store rejected: model mismatch — row '%s' (%s) vs entity '%s' (%s) for plate %s")
+          :format(tostring(rowModel), tostring(rowHash), tostring(model), tostring(entHash), plate))
         return { ok = false, notice = Locale.vehicleStoreError }
       end
     end
@@ -269,7 +275,10 @@ end)
 
 lib.callback.register("nex_garages:server:store-vehicle", function(src, plate, garageId, stats)
   local result = validateStore(src, plate, garageId, nil)
-  if not result.ok then return false end
+  if not result.ok then
+    debugPrint("store-vehicle: validation failed", plate, result.notice)
+    return false
+  end
 
   local _, garage = IsGarageAccessibleToPlayer(src, garageId)
   local storeFee = Nex.Features.GarageStoreFee(garage)
@@ -292,9 +301,15 @@ lib.callback.register("nex_garages:server:store-vehicle", function(src, plate, g
     dbStats.mileage = tonumber(stats.mileage) or 0
   end
 
-  local identifiers = Nex.DB.PlayerIdentifiers(src)
-  local updated = Nex.DB.StoreVehicle(plate, garageId, dbStats, identifiers)
-  if not updated or updated == 0 then return false end
+  -- Pin the write to the row validateStore just authorized. Using the storing
+  -- player's own identifiers here broke borrowers: shared vehicles could be
+  -- taken out but never parked back (the owner-scoped UPDATE matched nothing).
+  local ownerId = result.row[Nex.Bridge.PlayerIdentifier]
+  local updated = Nex.DB.StoreVehicle(plate, garageId, dbStats, { ownerId })
+  if not updated or updated == 0 then
+    debugPrint("store-vehicle: DB update matched no row (owner/plate mismatch)", plate, tostring(ownerId))
+    return false
+  end
 
   if Nex.Config.Spawning.savePropsOnStore and stats.props and type(stats.props) == "table" then
     Nex.DB.UpdateProps(plate, json.encode(stats.props))

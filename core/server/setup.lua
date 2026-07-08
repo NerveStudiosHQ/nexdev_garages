@@ -17,12 +17,15 @@ CreateThread(function()
 
   sql = sql .. "\n" .. featuresSql
 
-  -- Strip comments, then run statement by statement
+  -- Strip comments, then run statement by statement. schema-features.sql
+  -- covers both frameworks' vehicle tables — skip the one this server lacks.
   sql = sql:gsub("%-%-[^\n]*", "")
+  local skipTable = Nex.Config.Framework == "ESX" and "player_vehicles" or "owned_vehicles"
 
   local ran, failed = 0, 0
   for statement in sql:gmatch("[^;]+") do
     statement = statement:gsub("^%s+", ""):gsub("%s+$", "")
+    if statement:find(skipTable, 1, true) then statement = "" end
     if statement ~= "" then
       local ok, err = pcall(function()
         MySQL.query.await(statement)
