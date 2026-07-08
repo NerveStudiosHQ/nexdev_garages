@@ -418,7 +418,7 @@ function VehicleRow({
       >
         <div className="w-[86px] h-[50px] rounded-lg border border-white/[0.08] thumb-stripes flex items-center justify-center flex-shrink-0 text-[20px] font-bold text-white/[0.22] overflow-hidden relative">
           {v.pinned && (
-            <span className="absolute top-1 left-1 text-black bg-white rounded-[4px] p-[3px]">
+            <span className="absolute top-1 left-1 text-accent-text bg-accent rounded-[4px] p-[3px]">
               <Icon name="star" className="w-[9px] h-[9px] fill-current" strokeWidth={1.5} />
             </span>
           )}
@@ -466,7 +466,7 @@ function VehicleRow({
 
         <div className="flex items-center gap-3 flex-shrink-0">
           {here && (
-            <span className="inline-flex items-center h-[22px] px-[10px] text-[11.5px] font-semibold text-black bg-white rounded-[6px] whitespace-nowrap">
+            <span className="inline-flex items-center h-[22px] px-[10px] text-[11.5px] font-semibold text-accent-text bg-accent rounded-[6px] whitespace-nowrap">
               {garageLabel}
             </span>
           )}
@@ -739,7 +739,7 @@ function TransferModal({ vehicle, garageId, onClose, onDone, t, fmt, transfers }
                     setTarget("")
                   }}
                   className={`flex-1 h-8 flex items-center justify-center rounded-[7px] text-[12.5px] font-medium cursor-pointer transition-colors ${
-                    tab === k ? "bg-white text-black font-semibold" : "text-white/60 hover:text-white"
+                    tab === k ? "bg-accent text-accent-text font-semibold" : "text-white/60 hover:text-white"
                   }`}
                 >
                   {k === "garage" ? t("garage") : t("player")}
@@ -867,10 +867,12 @@ function SellModal({ vehicle, onClose, onDone, t, fmt }) {
     const resp = await fetchNui(
       "nex:sellVehicle",
       { plate: vehicle.plate, targetId: Number(targetId), price: Number(price) },
-      { ok: true, notice: t("vehicleSoldSuccess") }
+      { ok: true, pending: true, notice: t("vehicleSellOfferSent") }
     )
     setBusy(false)
-    if (resp.ok) onDone(vehicle.plate, resp.notice)
+    // A pending response means the buyer still has to accept the offer —
+    // keep the vehicle in the list until the sale actually completes
+    if (resp.ok) onDone(resp.pending ? null : vehicle.plate, resp.notice)
     else if (resp.notice) onDone(null, resp.notice)
   }
 

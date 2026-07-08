@@ -11,6 +11,10 @@ export default {
         panel: "#0a0a0b",
         modal: "#0c0c0d",
         thumb: "#101012",
+        // Config-driven accent (Nex.Config.UI) — defaults to the stock
+        // monochrome look via the :root variables in index.css
+        accent: "rgb(var(--nex-accent) / <alpha-value>)",
+        "accent-text": "rgb(var(--nex-accent-text) / <alpha-value>)",
       },
     },
   },

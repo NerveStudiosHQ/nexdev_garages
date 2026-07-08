@@ -15,7 +15,7 @@ export function PrimaryButton({ children, onClick, className = "", small }) {
   return (
     <div
       onClick={onClick}
-      className={`${small ? "h-9 px-4" : "h-10 px-5"} inline-flex items-center gap-2 bg-white text-black rounded-[10px] text-[13px] font-semibold cursor-pointer whitespace-nowrap hover:bg-white/[0.82] transition-colors ${className}`}
+      className={`${small ? "h-9 px-4" : "h-10 px-5"} inline-flex items-center gap-2 bg-accent text-accent-text rounded-[10px] text-[13px] font-semibold cursor-pointer whitespace-nowrap hover:bg-accent/[0.82] transition-colors ${className}`}
     >
       {children}
     </div>
@@ -263,8 +263,8 @@ export function Checkbox({ checked, onToggle, label }) {
   return (
     <div onClick={onToggle} className="flex items-center gap-[10px] cursor-pointer select-none">
       <div
-        className={`w-[18px] h-[18px] rounded-[5px] border border-white/30 text-black flex items-center justify-center text-[11px] font-bold flex-shrink-0 ${
-          checked ? "bg-white" : "bg-transparent"
+        className={`w-[18px] h-[18px] rounded-[5px] border text-accent-text flex items-center justify-center text-[11px] font-bold flex-shrink-0 ${
+          checked ? "bg-accent border-accent" : "bg-transparent border-white/30"
         }`}
       >
         {checked ? <Icon name="check" className="w-3 h-3" /> : ""}
@@ -277,9 +277,9 @@ export function Checkbox({ checked, onToggle, label }) {
 /* Muted gray tones — the expanded details area stays quiet so the primary
    action button is the only bright element. */
 function statVisuals(pct) {
-  if (pct < 30) return { fill: "bg-white/30", value: "text-white/50", warn: true }
-  if (pct < 70) return { fill: "bg-white/40", value: "text-white/60", warn: false }
-  return { fill: "bg-white/50", value: "text-white/70", warn: false }
+  if (pct < 30) return { fill: "bg-accent/30", value: "text-white/50", warn: true }
+  if (pct < 70) return { fill: "bg-accent/40", value: "text-white/60", warn: false }
+  return { fill: "bg-accent/50", value: "text-white/70", warn: false }
 }
 
 function StatCell({ icon, label, value, lowLabel = "Low" }) {
@@ -416,7 +416,7 @@ export function Toast({ notice, position = "top-center" }) {
       {notice && (
         <motion.div
           key={notice.key}
-          className={`${positionClass} bg-white text-black text-[12.5px] font-semibold px-[18px] py-[10px] rounded-[10px] shadow-[0_8px_30px_rgba(0,0,0,0.6)] z-[200] pointer-events-none max-w-[min(90vw,420px)] text-center leading-snug`}
+          className={`${positionClass} bg-accent text-accent-text text-[12.5px] font-semibold px-[18px] py-[10px] rounded-[10px] shadow-[0_8px_30px_rgba(0,0,0,0.6)] z-[200] pointer-events-none max-w-[min(90vw,420px)] text-center leading-snug`}
           initial={{ opacity: 0, y: -10, x: motionX }}
           animate={{ opacity: 1, y: 0, x: motionX }}
           exit={{ opacity: 0, y: -6, x: motionX }}

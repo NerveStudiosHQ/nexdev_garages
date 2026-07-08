@@ -398,7 +398,7 @@ function EditModal({ garage, t, jobs, gangs, vehicleClassConfig, onClose, onSave
                     onClick={() => toggleVehicleClass(tier.id)}
                     className={`h-8 px-3 flex items-center rounded-[8px] border text-[12.5px] font-medium cursor-pointer transition-colors ${
                       active
-                        ? "bg-white text-black border-white"
+                        ? "bg-accent text-accent-text border-accent"
                         : "bg-white/[0.04] text-white/70 border-white/[0.12] hover:border-white/[0.28]"
                     }`}
                   >
