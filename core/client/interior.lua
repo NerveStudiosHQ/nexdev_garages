@@ -161,10 +161,11 @@ local function takeOutFromInterior(display)
 
   local spawned = SpawnOwnedVehicle(resp.row, garage.spawn, resp.origin or "personal")
   if not spawned then
-    TriggerServerEvent("nex_garages:server:takeout-failed", trimPlate(row.plate), garageId, resp.charged or 0)
+    TriggerServerEvent("nex_garages:server:takeout-failed", trimPlate(row.plate), garageId)
     return Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
   end
 
+  TriggerServerEvent("nex_garages:server:takeout-success", trimPlate(row.plate))
   TriggerEvent("nex_garages:client:TakeOutVehicle:config", spawned, resp.row, resp.origin or "personal")
 end
 

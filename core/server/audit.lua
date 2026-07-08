@@ -14,7 +14,7 @@ function Nex.Audit.Log(src, action, plate, garageId, detail)
   if not cfg or cfg.enabled == false then return end
 
   plate = trimPlate(plate or "")
-  if plate == "" then return end
+  if plate == "" and action ~= "import_garages" then return end
 
   local actorId = ""
   local actorName = "System"
@@ -34,17 +34,33 @@ function Nex.Audit.Log(src, action, plate, garageId, detail)
   )
 end
 
----@param src integer
 ---@param plate? string
+---@param action? string
 ---@return table
-function Nex.Audit.FetchRecent(src, plate)
+function Nex.Audit.FetchRecent(plate, action)
   local cfg = Nex.Config.Features and Nex.Config.Features.audit
   local limit = cfg and tonumber(cfg.maxRows) or 100
+  plate = plate and plate ~= "" and trimPlate(plate) or nil
+  action = action and action ~= "" and action or nil
 
-  if plate and plate ~= "" then
+  if plate and action then
+    return MySQL.query.await(
+      "SELECT * FROM nex_garage_logs WHERE plate = ? AND action = ? ORDER BY id DESC LIMIT ?",
+      { plate, action, limit }
+    ) or {}
+  end
+
+  if plate then
     return MySQL.query.await(
       "SELECT * FROM nex_garage_logs WHERE plate = ? ORDER BY id DESC LIMIT ?",
-      { trimPlate(plate), limit }
+      { plate, limit }
+    ) or {}
+  end
+
+  if action then
+    return MySQL.query.await(
+      "SELECT * FROM nex_garage_logs WHERE action = ? ORDER BY id DESC LIMIT ?",
+      { action, limit }
     ) or {}
   end
 
@@ -54,28 +70,127 @@ function Nex.Audit.FetchRecent(src, plate)
   ) or {}
 end
 
+---@param detail any
+---@return table|nil
+local function decodeDetail(detail)
+  if type(detail) ~= "string" or detail == "" then return nil end
+  local ok, parsed = pcall(json.decode, detail)
+  if ok and type(parsed) == "table" then return parsed end
+  return nil
+end
+
+--- Flatten a detail blob into short UI-friendly label/value rows.
+---@param detail table|nil
+---@return table[]
+local function detailRows(detail)
+  if type(detail) ~= "table" then return {} end
+
+  local rows = {}
+  local order = { "from", "to", "target", "origin", "fee", "cost", "charged", "count", "prevGarage" }
+  local seen = {}
+
+  local function push(key, value)
+    if value == nil or value == "" or seen[key] then return end
+    seen[key] = true
+    rows[#rows + 1] = { key = tostring(key), value = tostring(value) }
+  end
+
+  for _, key in ipairs(order) do
+    push(key, detail[key])
+  end
+
+  for key, value in pairs(detail) do
+    if type(value) ~= "table" then
+      push(key, value)
+    end
+  end
+
+  return rows
+end
+
+---@param rows table[]
+---@return table[]
+function Nex.Audit.MapForUi(rows)
+  local mapped = {}
+
+  for _, row in ipairs(rows or {}) do
+    local detail = decodeDetail(row.detail)
+    mapped[#mapped + 1] = {
+      id = tonumber(row.id) or 0,
+      createdAt = (tonumber(row.created_at) or 0) * 1000,
+      action = row.action or "unknown",
+      plate = row.plate or "",
+      actorName = row.actor_name or "System",
+      actorIdentifier = row.actor_identifier or "",
+      garageId = row.garage_id or "",
+      detail = detail,
+      detailRows = detailRows(detail),
+      detailRaw = type(row.detail) == "string" and row.detail or "",
+    }
+  end
+
+  return mapped
+end
+
+local ACTION_FILTERS = {
+  "store",
+  "takeout",
+  "transfer_garage",
+  "transfer_player",
+  "repair",
+  "share_add",
+  "share_remove",
+  "sell",
+  "auto_impound",
+  "import_garages",
+}
+
+---@param plate? string
+---@param action? string
+---@return table
+function Nex.Audit.BuildUiPayload(plate, action)
+  local cfg = Nex.Config.Features and Nex.Config.Features.audit
+  local rows = Nex.Audit.FetchRecent(plate, action)
+
+  return {
+    title = "Garage Log",
+    plateFilter = plate or "",
+    actionFilter = action or "all",
+    maxRows = cfg and tonumber(cfg.maxRows) or 100,
+    actions = ACTION_FILTERS,
+    entries = Nex.Audit.MapForUi(rows),
+  }
+end
+
+lib.callback.register("nex_garages:server:get-audit-log", function(src, plate, action)
+  if not Nex.Bridge.Server.IsAdmin(src) then
+    return { ok = false, notice = Locale.commandPermissionsError }
+  end
+
+  local cfg = Nex.Config.Features and Nex.Config.Features.audit
+  if not cfg or cfg.enabled == false then
+    return { ok = false, notice = Locale.actionNotAllowedError }
+  end
+
+  if action == "all" or action == "" then action = nil end
+  if plate == "" then plate = nil end
+
+  return { ok = true, data = Nex.Audit.BuildUiPayload(plate, action) }
+end)
+
 RegisterCommand((Nex.Config.Features and Nex.Config.Features.audit and Nex.Config.Features.audit.command) or "garagelog", function(source, args)
   local src = source
   if src <= 0 then return end
+
+  local cfg = Nex.Config.Features and Nex.Config.Features.audit
+  if not cfg or cfg.enabled == false then
+    return Nex.Bridge.Server.Notify(src, Locale.actionNotAllowedError, "error")
+  end
+
   if not Nex.Bridge.Server.IsAdmin(src) then
     return Nex.Bridge.Server.Notify(src, Locale.commandPermissionsError, "error")
   end
 
-  local plate = args[1] and trimPlate(table.concat(args, " "))
-  local rows = Nex.Audit.FetchRecent(src, plate)
-
-  if #rows == 0 then
-    return Nex.Bridge.Server.Notify(src, Locale.garageLogEmpty, "error")
-  end
-
-  for _, row in ipairs(rows) do
-    local line = ("[%s] %s | %s | %s | %s"):format(
-      os.date("%Y-%m-%d %H:%M", row.created_at or 0),
-      row.action or "?",
-      row.plate or "?",
-      row.actor_name or "?",
-      row.garage_id or ""
-    )
-    Nex.Bridge.Server.Notify(src, line, "inform")
-  end
+  local plate = args[1] and trimPlate(table.concat(args, " ")) or nil
+  TriggerClientEvent("nex_garages:client:open-audit-log", src, Nex.Audit.BuildUiPayload(plate, nil))
 end, false)

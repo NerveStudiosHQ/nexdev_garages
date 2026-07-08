@@ -71,6 +71,86 @@ function Nex.Bridge.Client.HideTextUI()
 end
 
 --
+-- Framework HUD (minimap etc. is handled in cinematic.lua — this toggles NUI HUDs)
+--
+
+local hudIntegrations = {
+  detect = { "qbx_hud", "qb-hud", "ps-hud", "jg-hud", "izzy-hud", "0r-hud" },
+
+  fallback = {
+    hide = function() end,
+    show = function() end,
+  },
+
+  none = {
+    hide = function() end,
+    show = function() end,
+  },
+
+  ["qb-hud"] = {
+    hide = function()
+      pcall(function() exports["qb-hud"]:hudToggle(false) end)
+      pcall(function() TriggerEvent("hud:client:UpdateHudSettings", { showHud = false }) end)
+    end,
+    show = function()
+      pcall(function() exports["qb-hud"]:hudToggle(true) end)
+      pcall(function() TriggerEvent("hud:client:UpdateHudSettings", { showHud = true }) end)
+    end,
+  },
+
+  ["qbx_hud"] = {
+    hide = function()
+      pcall(function() exports.qbx_hud:toggleHud(false) end)
+      pcall(function() exports["qbx_hud"]:toggleHud(false) end)
+    end,
+    show = function()
+      pcall(function() exports.qbx_hud:toggleHud(true) end)
+      pcall(function() exports["qbx_hud"]:toggleHud(true) end)
+    end,
+  },
+
+  ["ps-hud"] = {
+    hide = function()
+      pcall(function() exports["ps-hud"]:ToggleHud(false) end)
+      pcall(function() TriggerEvent("ps-hud:client:ToggleHud", false) end)
+    end,
+    show = function()
+      pcall(function() exports["ps-hud"]:ToggleHud(true) end)
+      pcall(function() TriggerEvent("ps-hud:client:ToggleHud", true) end)
+    end,
+  },
+
+  ["jg-hud"] = {
+    hide = function() pcall(function() exports["jg-hud"]:toggleHud(false) end) end,
+    show = function() pcall(function() exports["jg-hud"]:toggleHud(true) end) end,
+  },
+
+  ["izzy-hud"] = {
+    hide = function() pcall(function() exports["izzy-hud"]:hideHud() end) end,
+    show = function() pcall(function() exports["izzy-hud"]:showHud() end) end,
+  },
+
+  ["0r-hud"] = {
+    hide = function() pcall(function() exports["0r-hud"]:ToggleHud(false) end) end,
+    show = function() pcall(function() exports["0r-hud"]:ToggleHud(true) end) end,
+  },
+}
+
+local function hudHandler()
+  return pickHandler(hudIntegrations, Integrations.hud) or hudIntegrations.fallback
+end
+
+---@param visible boolean
+function Nex.Bridge.Client.SetHudVisible(visible)
+  local handler = hudHandler()
+  if visible then
+    handler.show()
+  else
+    handler.hide()
+  end
+end
+
+--
 -- Radial menu
 --
 

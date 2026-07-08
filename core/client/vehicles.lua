@@ -32,7 +32,10 @@ function GetVehicleStatsForSave(vehicle)
 
   local mileage = nil
   if Nex.Config.Features and Nex.Config.Features.mileage and Nex.Config.Features.mileage.enabled then
-    if GetVehicleOdometerReading then
+    if Nex.Mileage and Nex.Mileage.GetForVehicle then
+      mileage = Nex.Mileage.GetForVehicle(vehicle)
+    end
+    if mileage == nil and GetVehicleOdometerReading then
       mileage = GetVehicleOdometerReading(vehicle) / 1000.0
     end
   end

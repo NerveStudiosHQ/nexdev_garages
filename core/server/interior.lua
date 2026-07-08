@@ -39,10 +39,15 @@ lib.callback.register("nex_garages:server:enter-interior", function(src, garageI
   local allowed, garage = IsGarageAccessibleToPlayer(src, garageId)
   if not allowed or not garage then return { ok = false } end
   if garage.garageType == "impound" then return { ok = false } end
+  if not Nex.Security.IsPlayerNearGarage(src, garage) then return { ok = false } end
 
   local _, identifier, jobName, gangName = Nex.DB.PlayerIdentifiers(src)
   local job = Nex.Bridge.Server.GetPlayerJob(src)
   local grade = job and job.grade or 0
+  if garage.garageType == "gang" then
+    local gang = select(2, pcall(Nex.Bridge.Server.GetPlayerGang, src))
+    grade = gang and gang.grade or 0
+  end
   local rows = getInteriorVehicleRows(garage, identifier, jobName, gangName, grade)
 
   local uniqueLocations = garage.uniqueLocations ~= false
@@ -53,7 +58,12 @@ lib.callback.register("nex_garages:server:enter-interior", function(src, garageI
     end
   end
 
-  playersInside[src] = GetPlayerRoutingBucket(src)
+  playersInside[src] = {
+    bucket = GetPlayerRoutingBucket(src),
+    garageId = garageId,
+  }
+
+  Nex.Security.BeginInteriorSession(src, garageId)
 
   local bucket = INTERIOR_BUCKET_BASE + src
   SetPlayerRoutingBucket(src, bucket)
@@ -63,17 +73,21 @@ lib.callback.register("nex_garages:server:enter-interior", function(src, garageI
 end)
 
 lib.callback.register("nex_garages:server:exit-interior", function(src)
+  local session = playersInside[src]
   local previous = 0
-  if Nex.Config.ReturnToPreviousRoutingBucket and playersInside[src] then
-    previous = playersInside[src]
+  if Nex.Config.ReturnToPreviousRoutingBucket and session and session.bucket then
+    previous = session.bucket
   end
 
   SetPlayerRoutingBucket(src, previous)
   playersInside[src] = nil
+  Nex.Security.EndInteriorSession(src)
 
   return true
 end)
 
 AddEventHandler("playerDropped", function()
-  playersInside[source] = nil
+  local src = source
+  playersInside[src] = nil
+  Nex.Security.EndInteriorSession(src)
 end)

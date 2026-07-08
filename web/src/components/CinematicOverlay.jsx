@@ -64,7 +64,7 @@ function StatRow({ label, value }) {
   return (
     <div className="flex items-center gap-3">
       <span className="w-[52px] text-[12px] font-medium text-white/50 flex-shrink-0">{label}</span>
-      <div className="flex-1 h-[4px] bg-black/25 rounded-full overflow-hidden">
+      <div className="flex-1 h-[4px] bg-white/10 rounded-full overflow-hidden">
         <motion.div
           className="h-full bg-accent/50 rounded-full"
           initial={{ width: 0 }}
@@ -90,43 +90,56 @@ const ACTION_ICONS = {
   goInside: "arrow-enter",
 }
 
-/** Keyboard-driven actions drawer (Lua owns the input; `selected` comes from
-    the nex:cinematicActions messages). */
-function ActionsDrawer({ actions, fmt }) {
+/** Keyboard-driven actions drawer — rises from the bottom control bar when opened. */
+function ActionsDrawer({ actions, fmt, t }) {
   if (!actions?.items?.length) return null
 
   return (
     <motion.div
-      className="absolute right-10 bottom-10 w-[240px] bg-panel/95 border border-white/10 rounded-[14px] overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.05)]"
-      initial={{ opacity: 0, x: 12 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: 12 }}
-      transition={{ duration: 0.18, ease: "easeOut" }}
+      className="w-[min(380px,calc(100vw-2rem))] cine-actions rounded-[16px] overflow-hidden origin-bottom"
+      initial={{ opacity: 0, y: 28, scale: 0.94 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: 18, scale: 0.97 }}
+      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
     >
-      <div className="flex flex-col p-[6px] gap-[2px]">
+      <div className="cine-actions-header flex items-center justify-between gap-3 px-4 py-3 cine-text-shadow">
+        <span className="text-[13px] font-semibold text-white">{t("cinematicActions")}</span>
+        <span className="text-[11px] font-medium text-white/70 whitespace-nowrap">↑ ↓ · Enter · Esc</span>
+      </div>
+
+      <div className="flex flex-col p-2 gap-1 max-h-[min(320px,42vh)] overflow-y-auto">
         {actions.items.map((item, i) => {
           const selected = i + 1 === actions.selected
           return (
-            <div
+            <motion.div
               key={item.id}
-              className={`flex items-center gap-2.5 h-9 px-3 rounded-[9px] transition-colors ${
-                selected ? "bg-accent text-accent-text" : "text-white/70"
+              layout
+              className={`relative flex items-center gap-3 min-h-[42px] px-3.5 py-2 rounded-[10px] transition-colors ${
+                selected
+                  ? "bg-accent text-accent-text shadow-[0_0_0_1px_rgba(255,255,255,0.12)]"
+                  : "text-white cine-text-shadow"
               }`}
             >
+              {selected && (
+                <motion.span
+                  layoutId="cine-action-indicator"
+                  className="absolute left-0 inset-y-2 w-[3px] rounded-full bg-accent-text/80"
+                  aria-hidden
+                  transition={{ duration: 0.18, ease: "easeOut" }}
+                />
+              )}
               <Icon name={ACTION_ICONS[item.id] || "settings"} className="w-4 h-4 flex-shrink-0" />
-              <span className="text-[12.5px] font-medium whitespace-nowrap overflow-hidden text-ellipsis">
-                {item.label}
-              </span>
+              <span className="text-[13.5px] font-medium leading-tight">{item.label}</span>
               {item.cost > 0 && (
                 <span
-                  className={`ml-auto font-mono text-[11.5px] flex-shrink-0 ${
-                    selected ? "text-accent-text/70" : "text-white/40"
+                  className={`ml-auto font-mono text-[12px] flex-shrink-0 ${
+                    selected ? "text-accent-text/75" : "text-white/45"
                   }`}
                 >
                   {fmt.money(item.cost)}
                 </span>
               )}
-            </div>
+            </motion.div>
           )
         })}
       </div>
@@ -146,13 +159,14 @@ export default function CinematicOverlay({ data, actions }) {
 
   return (
     <div className="absolute inset-0 pointer-events-none">
-      {/* Full-screen black vignette with soft blurred-looking edges */}
-      {vignette > 0 && (
+      {/* Edge vignette — hide while the actions list is open so it does not
+          stack a dark layer behind the transparent menu on the right. */}
+      {vignette > 0 && !actions && (
         <motion.div
           className="absolute inset-0"
           style={{
             background:
-              "radial-gradient(ellipse 74% 64% at 50% 46%, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 40%, rgba(0,0,0,0.35) 62%, rgba(0,0,0,0.7) 80%, rgba(0,0,0,0.96) 100%)",
+              "radial-gradient(ellipse 74% 64% at 50% 46%, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 48%, rgba(0,0,0,0.18) 68%, rgba(0,0,0,0.38) 86%, rgba(0,0,0,0.52) 100%)",
           }}
           initial={{ opacity: 0 }}
           animate={{ opacity: vignette }}
@@ -178,7 +192,7 @@ export default function CinematicOverlay({ data, actions }) {
       {/* Bottom-left: vehicle info card */}
       <motion.div
         key={vehicle.plate}
-        className="absolute bottom-10 left-10 w-[340px] bg-panel/95 border border-white/10 rounded-[14px] overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.05)]"
+        className="absolute bottom-10 left-10 w-[340px] cine-hud rounded-[14px] overflow-hidden"
         initial={{ opacity: 0, x: -12 }}
         animate={{ opacity: 1, x: 0 }}
         exit={{ opacity: 0, x: -12 }}
@@ -250,26 +264,35 @@ export default function CinematicOverlay({ data, actions }) {
         )}
       </motion.div>
 
-      {/* Bottom-right: actions drawer (UP to open, Lua drives the selection) */}
-      <AnimatePresence>{actions && <ActionsDrawer key="actions" actions={actions} fmt={fmt} />}</AnimatePresence>
-
-      {/* Bottom-center: controls bar */}
+      {/* Bottom-center dock: actions rise above the control bar */}
       <motion.div
-        className="absolute bottom-5 left-1/2 -translate-x-1/2"
+        className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-3"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: 10 }}
         transition={{ duration: 0.2, ease: "easeOut" }}
       >
-        <div className="flex items-center gap-5 h-12 px-5 bg-panel/95 border border-white/10 rounded-[14px] shadow-[0_20px_60px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.05)]">
+        <AnimatePresence mode="popLayout">
+          {actions && <ActionsDrawer key="actions" actions={actions} fmt={fmt} t={t} />}
+        </AnimatePresence>
+
+        <motion.div
+          className={`flex items-center gap-5 h-12 px-5 cine-hud rounded-[14px] ${
+            actions ? "ring-1 ring-accent/35" : ""
+          }`}
+          animate={actions ? { scale: 1.02 } : { scale: 1 }}
+          transition={{ duration: 0.22, ease: "easeOut" }}
+        >
           <ControlHint icons={["arrow-left", "arrow-right"]} label={t("cinematicBrowse")} />
           <span className="w-px h-5 bg-white/[0.08]" />
           <ControlHint icons={["enter"]} label={t("cinematicDrive")} />
           <span className="w-px h-5 bg-white/[0.08]" />
-          <ControlHint icons={["arrow-up"]} label={t("cinematicActions")} />
+          <div className={actions ? "rounded-[10px] bg-accent/15 px-2 py-1 -my-1" : ""}>
+            <ControlHint icons={["arrow-up"]} label={t("cinematicActions")} />
+          </div>
           <span className="w-px h-5 bg-white/[0.08]" />
           <ControlHint icons={["backspace"]} label={t("cinematicExit")} />
-        </div>
+        </motion.div>
       </motion.div>
     </div>
   )

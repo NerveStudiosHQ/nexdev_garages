@@ -158,6 +158,37 @@ select:focus {
   border-radius: 2px;
 }
 
+/* Frosted HUD chrome for the in-world cinematic browser.
+   NOTE: FiveM CEF renders backdrop-filter as an opaque black box — never use it. */
+.cine-hud {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.cine-hud-header {
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Actions list: fully transparent — only borders + text shadows for readability. */
+.cine-actions {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: none;
+}
+
+.cine-actions-header {
+  background: transparent;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.cine-text-shadow {
+  text-shadow:
+    0 1px 12px rgba(0, 0, 0, 0.95),
+    0 0 3px rgba(0, 0, 0, 0.9);
+}
+
 /* Diagonal-stripe placeholder used behind vehicle thumbnails (from the original design) */
 .thumb-stripes {
   background: repeating-linear-gradient(

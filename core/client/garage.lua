@@ -167,6 +167,10 @@ RegisterNetEvent("nex_garages:client:store-vehicle", function(garageId, _, _)
       return Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
     end
 
+    if Nex.Mileage and Nex.Mileage.Stop then
+      Nex.Mileage.Stop()
+    end
+
     ejectVehicleOccupants(vehicle)
     Wait(useAnimation and 100 or 250)
 
@@ -213,9 +217,11 @@ function TakeOutVehicleFromUi(plate, cb)
   local spawned = SpawnOwnedVehicle(resp.row, CurrentGarage.spawn, resp.origin or "personal")
   if not spawned then
     if useAnim then screenFadeIn(fadeMs) end
-    TriggerServerEvent("nex_garages:server:takeout-failed", plate, garageId, resp.charged or 0)
+    TriggerServerEvent("nex_garages:server:takeout-failed", plate, garageId)
     return Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
   end
+
+  TriggerServerEvent("nex_garages:server:takeout-success", plate)
 
   if useAnim then
     Wait(150)

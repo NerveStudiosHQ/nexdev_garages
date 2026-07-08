@@ -32,6 +32,13 @@ local VIGNETTE_TIMECYCLE = "MP_job_load" -- held vignette for the whole cinemati
 local WIPE_COVER_MS = 550 -- when the intro slice wipe fully covers the screen (matches the overlay timing)
 local enterBlendOverride = nil -- 0 = hard-cut the camera behind the wipe cover
 
+-- GTA HUD component ids hidden every frame while the cinematic is open
+local HUD_COMPONENT_IDS = {
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+}
+
+local hudHideLoop = false
+
 local function cinematicConfig()
   return Nex.Config.CinematicGarage or {}
 end
@@ -51,6 +58,41 @@ local function stopScreenEffects()
   AnimpostfxStop(SCREEN_FX)
   ClearTimecycleModifier()
   AnimpostfxPlay("MinigameTransitionOut", 0, false)
+end
+
+local function stopHudHide()
+  if cinematicConfig().hideHud == false then return end
+
+  Nex.Bridge.Client.SetHudVisible(true)
+  DisplayRadar(true)
+  TriggerEvent("nex_garages:client:cinematic-hud", true)
+end
+
+local function startHudHide()
+  if cinematicConfig().hideHud == false then return end
+
+  Nex.Bridge.Client.SetHudVisible(false)
+  TriggerEvent("nex_garages:client:cinematic-hud", false)
+
+  if hudHideLoop then return end
+  hudHideLoop = true
+
+  CreateThread(function()
+    while active do
+      DisplayRadar(false)
+      HideHudAndRadarThisFrame()
+
+      for _, component in ipairs(HUD_COMPONENT_IDS) do
+        HideHudComponentThisFrame(component)
+      end
+
+      ThefeedHideThisFrame()
+      HideHelpTextThisFrame()
+      Wait(0)
+    end
+
+    hudHideLoop = false
+  end)
 end
 
 -- The overlay never takes NUI focus — plain messages only
@@ -299,6 +341,7 @@ local function closeCinematic(alreadyCovered)
   originalPos = nil
 
   stopScreenEffects()
+  stopHudHide()
   sendOverlay("nex:cinematicClose")
 
   if covered then
@@ -353,9 +396,11 @@ local function confirmTakeout()
 
   local spawned = SpawnOwnedVehicle(resp.row, points, resp.origin or "personal")
   if not spawned then
-    TriggerServerEvent("nex_garages:server:takeout-failed", entry.ui.plate, garageId, resp.charged or 0)
+    TriggerServerEvent("nex_garages:server:takeout-failed", entry.ui.plate, garageId)
     return Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
   end
+
+  TriggerServerEvent("nex_garages:server:takeout-success", entry.ui.plate)
 
   -- Belt and braces: assert a clean driver-seat state with the instant
   -- native (no task involved) and re-assert the engine
@@ -662,6 +707,7 @@ function OpenCinematicGarage(garageId, garage, rows, ctx)
   active = true
   busy = false
   startScreenEffects()
+  startHudHide()
 
   if not showIndex(1, 1, 0) then
     closeCinematic()
@@ -686,6 +732,7 @@ AddEventHandler("onResourceStop", function(resource)
   restorePlayerPosition()
   AnimpostfxStop(SCREEN_FX)
   ClearTimecycleModifier()
+  stopHudHide()
   RenderScriptCams(false, false, 0, true, true)
   DestroyAllCams(true)
 end)

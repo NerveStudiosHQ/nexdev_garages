@@ -125,12 +125,12 @@ end
 ---@param identifiers string[]
 function Nex.DB.StoreVehicle(plate, garageId, stats, identifiers)
   local sql = "UPDATE @table SET in_garage = 1, garage_id = ?, fuel = ?, body = ?, engine = ?, damage = ?, left_out_at = 0"
-  if stats.mileage then sql = sql .. ", garage_mileage = ?" end
+  if stats.mileage ~= nil then sql = sql .. ", garage_mileage = ?" end
   if syncsLegacyStateColumn() then sql = sql .. ", state = 1" end
   sql = sql .. " WHERE @id IN (?) AND plate = ?"
 
   local params = { garageId, stats.fuel, stats.body, stats.engine, stats.damage or "" }
-  if stats.mileage then params[#params + 1] = stats.mileage end
+  if stats.mileage ~= nil then params[#params + 1] = stats.mileage end
   params[#params + 1] = identifiers
   params[#params + 1] = plate
 
@@ -175,12 +175,26 @@ end
 
 ---@param identifier string
 ---@param plate string
+---@return integer affectedRows
 function Nex.DB.DriveOut(identifier, plate)
   local sql = "UPDATE @table SET in_garage = 0, left_out_at = ?"
   if syncsLegacyStateColumn() then sql = sql .. ", state = 0" end
-  sql = sql .. " WHERE @id = ? AND plate = ?"
+  -- Atomic: only one concurrent takeout can claim a stored vehicle
+  sql = sql .. " WHERE @id = ? AND plate = ? AND in_garage = 1 AND impound = 0"
 
-  return MySQL.update.await(q(sql), { os.time(), identifier, plate })
+  return MySQL.update.await(q(sql), { os.time(), identifier, plate }) or 0
+end
+
+--- Claim a left-out vehicle for return & drive without requiring in_garage = 1.
+---@param identifier string
+---@param plate string
+---@return integer affectedRows
+function Nex.DB.ClaimLeftOutVehicle(identifier, plate)
+  local sql = "UPDATE @table SET in_garage = 0, left_out_at = ?"
+  if syncsLegacyStateColumn() then sql = sql .. ", state = 0" end
+  sql = sql .. " WHERE @id = ? AND plate = ? AND impound = 0"
+
+  return MySQL.update.await(q(sql), { os.time(), identifier, plate }) or 0
 end
 
 ---@param garageId string

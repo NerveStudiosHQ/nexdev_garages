@@ -509,9 +509,9 @@ function VehicleRow({
                 labels={{ fuel: t("fuel"), engine: t("engine"), body: t("body"), low: t("statLow") }}
               />
 
-              {features?.mileage && v.mileage > 0 && (
+              {features?.mileage && (
                 <DetailRow label={t("mileage")} mono>
-                  {Math.round(v.mileage)} km
+                  {Math.round(v.mileage || 0)} km
                 </DetailRow>
               )}
 
@@ -798,32 +798,56 @@ export function ShareModal({ vehicle, onClose, onDone, t }) {
   const [options, setOptions] = useState(null)
   const [busy, setBusy] = useState(false)
 
-  React.useEffect(() => {
+  const refreshOptions = React.useCallback(() => {
     if (!vehicle) {
       setOptions(null)
       return
     }
-    fetchNui("nex:getShareOptions", { plate: vehicle.plate }, { players: [], shared: [] }).then(setOptions)
+    fetchNui(
+      "nex:getShareOptions",
+      { plate: vehicle.plate },
+      { players: [], shared: [], sharedPlayers: [], canAdd: true, impounded: false }
+    ).then(setOptions)
   }, [vehicle])
+
+  React.useEffect(() => {
+    refreshOptions()
+  }, [refreshOptions])
 
   const toggleShare = async (identifier, add) => {
     if (!vehicle || busy) return
+    if (add && options?.canAdd === false) {
+      if (options?.impounded && onDone) onDone(t("vehicleShareImpounded"))
+      return
+    }
     setBusy(true)
     const resp = await fetchNui(
       "nex:updateVehicleShare",
       { plate: vehicle.plate, identifier, add },
-      { ok: true, shared: add ? [...(options?.shared || []), identifier] : (options?.shared || []).filter((id) => id !== identifier) }
+      {
+        ok: true,
+        shared: add
+          ? [...(options?.shared || []), identifier]
+          : (options?.shared || []).filter((id) => id !== identifier),
+      }
     )
     setBusy(false)
     if (resp.ok) {
-      setOptions((prev) => ({ ...prev, shared: resp.shared || [] }))
+      // Re-fetch so sharedPlayers / nearby lists stay in sync after revoke
+      refreshOptions()
     } else if (resp.notice) {
       onDone(resp.notice)
     }
   }
 
   const players = options?.players || []
+  const sharedPlayers = options?.sharedPlayers || []
   const shared = new Set(options?.shared || [])
+  const canAdd = options?.canAdd !== false
+  // Nearby players who are not already shared (shared people appear in the section above)
+  const nearbyToAdd = canAdd
+    ? players.filter((p) => p.identifier && !shared.has(p.identifier))
+    : []
 
   return (
     <Modal
@@ -839,21 +863,68 @@ export function ShareModal({ vehicle, onClose, onDone, t }) {
       {vehicle && (
         <div className="flex flex-col gap-3">
           <div className="text-[12.5px] text-white/55">{vehicle.plate}</div>
-          {players.length === 0 ? (
-            <div className="text-[12.5px] text-white/45 text-center py-2">{t("noPlayersOnline")}</div>
-          ) : (
-            players.map((p) => (
-              <div key={p.id} className="flex items-center justify-between gap-3 py-2 border-b border-white/5 last:border-b-0">
-                <span className="text-[13px]">{p.name || `ID ${p.id}`}</span>
-                <OutlineButton
-                  small
-                  onClick={() => toggleShare(p.identifier, !shared.has(p.identifier))}
-                  className={busy ? "opacity-40 pointer-events-none" : ""}
+
+          {options?.impounded && (
+            <div className="text-[12px] font-medium text-amber-200/90 border border-amber-400/25 bg-amber-500/10 rounded-md px-3 py-2">
+              {t("vehicleShareImpounded")}
+            </div>
+          )}
+
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-white/45">
+              {t("currentlyShared")}
+            </span>
+            {sharedPlayers.length === 0 ? (
+              <div className="text-[12.5px] text-white/45 py-1">{t("noSharedPlayers")}</div>
+            ) : (
+              sharedPlayers.map((p) => (
+                <div
+                  key={p.identifier}
+                  className="flex items-center justify-between gap-3 py-2 border-b border-white/5 last:border-b-0"
                 >
-                  {shared.has(p.identifier) ? t("removeShare") : t("addShare")}
-                </OutlineButton>
-              </div>
-            ))
+                  <span className="text-[13px] truncate min-w-0">
+                    {p.name || p.identifier}
+                    {!p.online && (
+                      <span className="ml-2 text-[11px] text-white/35">{t("offline") || "offline"}</span>
+                    )}
+                  </span>
+                  <OutlineButton
+                    small
+                    onClick={() => toggleShare(p.identifier, false)}
+                    className={busy ? "opacity-40 pointer-events-none" : ""}
+                  >
+                    {t("removeShare")}
+                  </OutlineButton>
+                </div>
+              ))
+            )}
+          </div>
+
+          {canAdd && (
+            <div className="flex flex-col gap-1 pt-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-white/45">
+                {t("shareNearbyPlayers")}
+              </span>
+              {nearbyToAdd.length === 0 ? (
+                <div className="text-[12.5px] text-white/45 py-1">{t("noPlayersOnline")}</div>
+              ) : (
+                nearbyToAdd.map((p) => (
+                  <div
+                    key={p.id || p.identifier}
+                    className="flex items-center justify-between gap-3 py-2 border-b border-white/5 last:border-b-0"
+                  >
+                    <span className="text-[13px]">{p.name || `ID ${p.id}`}</span>
+                    <OutlineButton
+                      small
+                      onClick={() => toggleShare(p.identifier, true)}
+                      className={busy ? "opacity-40 pointer-events-none" : ""}
+                    >
+                      {t("addShare")}
+                    </OutlineButton>
+                  </div>
+                ))
+              )}
+            </div>
           )}
         </div>
       )}

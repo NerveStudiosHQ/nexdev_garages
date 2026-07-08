@@ -12,6 +12,7 @@ Nex.Config.Integrations = {
   banking = "auto",       -- "auto", "qb-banking", "qb-management", "esx_addonaccount", "Renewed-Banking", "okokBanking", "fd_banking"
   gangs = "auto",         -- "auto", "qb-gangs", "rcore_gangs"
   drawText = "auto",      -- "auto", "qb-DrawText", "okokTextUI", "ox_lib", "ps-ui"
+  hud = "auto",           -- "auto", "none", "qb-hud", "qbx_hud", "ps-hud", "jg-hud"
 
   target = {
     enabled = false,

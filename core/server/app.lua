@@ -2,8 +2,9 @@
 -- NEX Garages — server entrypoint: misc callbacks + staff commands.
 --
 
--- Used by the ESX /admincar replacement (bridge/esx) and other integrations
-lib.callback.register("nex_garages:server:get-vehicle", function(_, _, plate)
+-- Used by the ESX /admincar replacement (bridge/esx) — admin only, existence check
+lib.callback.register("nex_garages:server:get-vehicle", function(src, _model, plate)
+  if not Nex.Bridge.Server.IsAdmin(src) then return false end
   if not plate then return false end
   return Nex.DB.GetVehicleByPlate(trimPlate(plate)) or false
 end)

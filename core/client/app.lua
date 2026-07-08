@@ -326,6 +326,23 @@ RegisterNUICallback("nex:sellOfferRespond", function(body, cb)
 end)
 
 --
+-- Audit log UI (/garagelog)
+--
+
+RegisterNetEvent("nex_garages:client:open-audit-log", function(payload)
+  if uiOpen or IsCinematicGarageOpen() then return end
+  if type(payload) ~= "table" then return end
+  OpenNui("nex:openAuditLog", payload)
+end)
+
+RegisterNUICallback("nex:auditLog:refresh", function(body, cb)
+  local plate = body and body.plate or nil
+  local action = body and body.action or nil
+  local resp = lib.callback.await("nex_garages:server:get-audit-log", false, plate, action)
+  cb(resp or { ok = false })
+end)
+
+--
 -- NUI callbacks (delegate to functions defined in the other client files)
 --
 

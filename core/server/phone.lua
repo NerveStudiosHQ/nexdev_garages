@@ -58,7 +58,17 @@ exports("GetPlayerVehicles", getPlayerVehiclesExport)
 exports("GetVehicle", getVehicleExport)
 
 exports("TrackVehicle", function(src, plate)
-  TriggerClientEvent("nex_garages:client:track-vehicle", src, trimPlate(plate))
+  plate = trimPlate(plate)
+  local row = Nex.DB.GetVehicleByPlate(plate)
+  if not row then return false end
+
+  local _, identifier = Nex.DB.PlayerIdentifiers(src)
+  if row[Nex.Bridge.PlayerIdentifier] ~= identifier and not Nex.Features.HasSharedAccess(src, row) then
+    return false
+  end
+
+  TriggerClientEvent("nex_garages:client:track-vehicle", src, plate)
+  return true
 end)
 
 AddEventHandler("nex_garages:phone:getVehicles", function(src, cb)

@@ -20,7 +20,19 @@ end
 ---@param src integer
 ---@return boolean
 function Nex.Bridge.Server.IsAdmin(src)
-  return IsPlayerAceAllowed(tostring(src), "command") or false
+  local srcStr = tostring(src)
+  local cfg = Nex.Config.CustomGarages or {}
+  local adminAce = cfg.adminAce or "nex_garages.admin"
+
+  if IsPlayerAceAllowed(srcStr, adminAce) then return true end
+
+  -- Fallback: group ACE used by the garage creator (god/admin/mod)
+  if Nex.Bridge.Server.IsInGroup(src, cfg.allowedGroups or { "god", "admin", "mod" }) then
+    return true
+  end
+
+  -- Last resort for servers that only use the broad `command` ACE
+  return IsPlayerAceAllowed(srcStr, "command") or false
 end
 
 ---@param src integer
@@ -409,14 +421,42 @@ local function ensureTiFuelColumn()
 end
 
 RegisterNetEvent("nex_garages:server:save-ti-fuel-type", function(plate, fuelType)
+  local src = source
+  plate = trimPlate(plate or "")
+  if plate == "" then return end
+
+  local row = Nex.DB.GetVehicleByPlate(plate)
+  if not row then return end
+
+  local _, identifier = Nex.DB.PlayerIdentifiers(src)
+  local owns = row[Nex.Bridge.PlayerIdentifier] == identifier
+  local shared = Nex.Features and Nex.Features.HasSharedAccess and Nex.Features.HasSharedAccess(src, row)
+  if not owns and not shared then return end
+
+  -- Require the vehicle entity to be near the player when writing fuel type
+  if not Nex.Security.FindNearbyVehicleByPlate(src, plate, 15.0) then return end
+
   ensureTiFuelColumn()
   MySQL.update.await(
     ("UPDATE %s SET ti_fuel_type = ? WHERE plate = ?"):format(Nex.Bridge.VehiclesTable),
-    { fuelType, plate }
+    { tostring(fuelType or ""), plate }
   )
 end)
 
-lib.callback.register("nex_garages:server:get-ti-fuel-type", function(_, plate)
+lib.callback.register("nex_garages:server:get-ti-fuel-type", function(src, plate)
+  plate = trimPlate(plate or "")
+  if plate == "" then return false end
+
+  local row = Nex.DB.GetVehicleByPlate(plate)
+  if not row then return false end
+
+  local _, identifier = Nex.DB.PlayerIdentifiers(src)
+  local owns = row[Nex.Bridge.PlayerIdentifier] == identifier
+  local shared = Nex.Features and Nex.Features.HasSharedAccess and Nex.Features.HasSharedAccess(src, row)
+  if not owns and not shared and not Nex.Bridge.Server.IsAdmin(src) then
+    return false
+  end
+
   ensureTiFuelColumn()
   return MySQL.scalar.await(
     ("SELECT ti_fuel_type FROM %s WHERE plate = ?"):format(Nex.Bridge.VehiclesTable),
@@ -429,13 +469,15 @@ end)
 --
 
 if GetResourceState("brazzers-fakeplates") == "started" then
-  lib.callback.register("nex_garages:server:brazzers-get-plate-from-fakeplate", function(_, fakeplate)
+  lib.callback.register("nex_garages:server:brazzers-get-plate-from-fakeplate", function(src, fakeplate)
+    if not Nex.Bridge.Server.IsAdmin(src) then return false end
     return MySQL.scalar.await(
       ("SELECT plate FROM %s WHERE fakeplate = ?"):format(Nex.Bridge.VehiclesTable), { fakeplate }
     ) or false
   end)
 
-  lib.callback.register("nex_garages:server:brazzers-get-fakeplate-from-plate", function(_, plate)
+  lib.callback.register("nex_garages:server:brazzers-get-fakeplate-from-plate", function(src, plate)
+    if not Nex.Bridge.Server.IsAdmin(src) then return false end
     return MySQL.scalar.await(
       ("SELECT fakeplate FROM %s WHERE plate = ?"):format(Nex.Bridge.VehiclesTable), { plate }
     ) or false

@@ -50,6 +50,12 @@ lib.callback.register("nex_garages:client:takeout-vehicle-verification", functio
   return true
 end)
 
+-- Fired when the cinematic garage browser opens/closes (visible = true restores HUD)
+---@param visible boolean
+RegisterNetEvent("nex_garages:client:cinematic-hud", function(visible)
+  -- Hook point for custom HUD resources, e.g. exports["my-hud"]:SetVisible(visible)
+end)
+
 -- Return false to block a player-to-player transfer
 ---@param fromPlayerSrc integer
 ---@param toPlayerSrc integer

@@ -8,6 +8,10 @@ lib.callback.register("nex_garages:server:get-impound-vehicles", function(src, g
     return { vehicles = {}, whitelisted = false }
   end
 
+  if not Nex.Security.IsPlayerNearGarage(src, garage) then
+    return { vehicles = {}, whitelisted = false }
+  end
+
   local whitelisted = IsImpoundWhitelisted(src, garage)
   local rows
 
@@ -52,13 +56,39 @@ RegisterCommand(Nex.Config.Impound.command or "impound", function(source)
   TriggerClientEvent("nex_garages:client:open-impound-modal", src, lots)
 end, false)
 
+---@param timeHours number
+---@return number
+local function clampImpoundHours(timeHours)
+  timeHours = math.max(0, math.floor(tonumber(timeHours) or 0))
+  local options = Nex.Config.Impound.timeOptions or { 0 }
+  local allowed = {}
+  for _, h in ipairs(options) do allowed[tonumber(h) or 0] = true end
+  if allowed[timeHours] then return timeHours end
+  return 0
+end
+
 lib.callback.register("nex_garages:server:impound-vehicle", function(src, data)
+  if type(data) ~= "table" then
+    return { ok = false, notice = Locale.actionNotAllowedError }
+  end
+
   local garage = GetGarage(data.lot)
   if not garage or garage.garageType ~= "impound" or not IsImpoundWhitelisted(src, garage) then
     return { ok = false, notice = Locale.commandPermissionsError }
   end
 
-  local plate = trimPlate(data.plate)
+  local plate = trimPlate(data.plate or "")
+  local cfg = Nex.Config.Impound or {}
+
+  -- Prefer the closest matching vehicle near the officer
+  if cfg.requireNearbyVehicle ~= false then
+    local nearby = Nex.Security.FindNearbyVehicleByPlate(src, plate, tonumber(cfg.nearbyDistance) or 8.0)
+    if not nearby then
+      return { ok = false, notice = Locale.actionNotAllowedError }
+    end
+    plate = trimPlate(GetVehicleNumberPlateText(nearby) or plate)
+  end
+
   local row = Nex.DB.GetVehicleByPlate(plate)
 
   local reason = tostring(data.reason or ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -72,13 +102,15 @@ lib.callback.register("nex_garages:server:impound-vehicle", function(src, data)
   end
 
   local playerInfo = Nex.Bridge.Server.GetPlayerInfo(src)
-  local timeHours = math.max(0, tonumber(data.timeHours) or 0)
+  local timeHours = clampImpoundHours(data.timeHours)
+  local maxFee = tonumber(cfg.maxFee) or 50000
+  local fee = math.max(0, math.min(maxFee, math.floor(tonumber(data.fee) or 0)))
 
   local impoundData = {
     by = playerInfo and playerInfo.name or "Unknown",
     byIdentifier = Nex.Bridge.Server.GetPlayerIdentifier(src),
     reason = reason ~= "" and reason or nil,
-    fee = math.max(0, tonumber(data.fee) or 0),
+    fee = fee,
     availableAt = timeHours > 0 and (os.time() + timeHours * 3600) or 0,
     prevGarage = row.garage_id,
     lot = data.lot
@@ -93,7 +125,10 @@ lib.callback.register("nex_garages:server:impound-vehicle", function(src, data)
   })
 
   if Nex.Config.Spawning.savePropsOnStore and stats.props and type(stats.props) == "table" then
-    Nex.DB.UpdateProps(plate, json.encode(stats.props))
+    local nearby = Nex.Security.FindNearbyVehicleByPlate(src, plate, tonumber(cfg.nearbyDistance) or 8.0)
+    if nearby then
+      Nex.DB.UpdateProps(plate, json.encode(stats.props))
+    end
   end
 
   sendWebhook(src, Nex.Webhooks.Impound, "Vehicle Impounded", "danger", {
@@ -111,6 +146,10 @@ lib.callback.register("nex_garages:server:impound-return-to-owner", function(src
   local garage = GetGarage(garageId)
   if not garage or garage.garageType ~= "impound" or not IsImpoundWhitelisted(src, garage) then
     return { ok = false, notice = Locale.commandPermissionsError }
+  end
+
+  if not Nex.Security.IsPlayerNearGarage(src, garage) then
+    return { ok = false, notice = Locale.actionNotAllowedError }
   end
 
   plate = trimPlate(plate)

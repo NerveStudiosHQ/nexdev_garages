@@ -6,12 +6,13 @@ import SpawnerScreen from "./components/SpawnerScreen"
 import ImpoundLotModal from "./components/ImpoundLotModal"
 import PrivateGaragesScreen from "./components/PrivateGaragesScreen"
 import CustomGaragesScreen from "./components/CustomGaragesScreen"
+import AuditLogScreen from "./components/AuditLogScreen"
 import PlateModal from "./components/PlateModal"
 import SellOfferModal from "./components/SellOfferModal"
 import CinematicOverlay, { CinematicWipe } from "./components/CinematicOverlay"
 import { Toast } from "./components/ui"
 import { makeFormatters, makeT } from "./lib/format"
-import { mockGarage, mockSpawner, mockImpoundLot, mockPrivGarages, mockCustomGarages, mockSellOffer, mockCinematic, mockLocale } from "./lib/mock"
+import { mockGarage, mockSpawner, mockImpoundLot, mockPrivGarages, mockCustomGarages, mockSellOffer, mockCinematic, mockAuditLog, mockLocale } from "./lib/mock"
 
 /** "#RRGGBB" / "#RGB" -> "r g b" triplet for the CSS accent variables. */
 function hexToTriplet(hex) {
@@ -127,6 +128,7 @@ export default function App() {
   useNuiEvent("nex:openImpoundLot", (data) => setView({ type: "impoundLot", data }))
   useNuiEvent("nex:openPrivateGarages", (data) => setView({ type: "privGarages", data }))
   useNuiEvent("nex:openCustomGarages", (data) => setView({ type: "customGarages", data }))
+  useNuiEvent("nex:openAuditLog", (data) => setView({ type: "auditLog", data }))
   useNuiEvent("nex:openPlateModal", (data) => setView({ type: "plate", data }))
   useNuiEvent("nex:openSellOffer", (data) => setView({ type: "sellOffer", data }))
   useNuiEvent("nex:sellOfferEnded", () => setView((v) => (v?.type === "sellOffer" ? null : v)))
@@ -178,6 +180,7 @@ export default function App() {
           setWipe(Date.now())
           setTimeout(() => setView({ type: "cinematic", data: mockCinematic }), 550)
         }
+        if (e.key === "9") setView({ type: "auditLog", data: mockAuditLog })
       }
     }
     window.addEventListener("keydown", onKey)
@@ -193,7 +196,7 @@ export default function App() {
       {isBrowser && !view && (
         <div className="text-white/40 text-[13px] font-medium">
           Press 1 — Garage · 2 — Job Spawner · 3 — Impound Modal · 4 — Private Garages · 5 — Plate Modal · 6 — Custom
-          Garages · 7 — Sell Offer · 8 — Cinematic
+          Garages · 7 — Sell Offer · 8 — Cinematic · 9 — Garage Log
         </div>
       )}
 
@@ -205,6 +208,9 @@ export default function App() {
         )}
         {view?.type === "customGarages" && (
           <CustomGaragesScreen key="custom" data={view.data} onClose={close} flash={flash} />
+        )}
+        {view?.type === "auditLog" && (
+          <AuditLogScreen key="audit" data={view.data} onClose={close} flash={flash} />
         )}
         {view?.type === "cinematic" && <CinematicOverlay key="cinematic" data={view.data} actions={cineActions} />}
       </AnimatePresence>

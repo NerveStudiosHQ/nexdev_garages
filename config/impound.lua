@@ -1,6 +1,5 @@
 --[[
-  NEX Garages — impound
-  Impound locations live in config/garages.lua
+  NEX Garages — impound behaviour (locations in config/impound-locations.lua)
 ]]
 
 Nex.Config.Impound = {
@@ -9,4 +8,7 @@ Nex.Config.Impound = {
   showBlips = true,
   uniqueBlips = false,
   timeOptions = { 0, 1, 4, 12, 24, 72, 168 }, -- hold durations, in hours
+  maxFee = 50000,           -- hard cap even if UI is bypassed
+  requireNearbyVehicle = true,
+  nearbyDistance = 8.0,
 }

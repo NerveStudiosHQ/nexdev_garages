@@ -16,9 +16,14 @@
     config/vehicles.lua         spawning, retrieval fees, transfers, labels
     config/vehicle-images.lua   thumbnail image sources (CDN / Fivemanage)
     config/impound.lua          impound behaviour
+    config/impound-locations.lua impound lot locations
     config/private-garages.lua  player-owned private garages
     config/commands.lua         staff / admin commands
-    config/garages.lua          garage, impound & interior locations
+    config/garage-defaults.lua  shared blip & marker defaults
+    config/public-garages.lua  public garage locations
+    config/job-garages.lua      job garage locations
+    config/gang-garages.lua     gang garage locations
+    config/interior.lua         walk-in showroom interior
     config/hooks-client.lua     custom client event hooks
     config/hooks-server.lua     custom server event hooks
 ]]
@@ -50,7 +55,7 @@ Nex.Config = {
   -- garages always keep the classic menu, and the classic panel still opens
   -- when nothing is parked here (so vehicles stored elsewhere stay manageable).
   CinematicGarage = {
-    enabled = false,
+    enabled = true,
     camera = {                            -- offsets relative to the previewed vehicle
       coords = vector3(3.0, 5.5, 0.3),    -- camera position offset
       focus = vector3(-0.75, 1.2, 0.0),   -- look-at offset
@@ -62,6 +67,7 @@ Nex.Config = {
     vignetteStrength = 1.0, -- 0.0 - 1.0 intensity of the held vignette
     wipeTransition = true,  -- accent-edged wipe panel sweeping across on enter & exit
     seatPlayer = true,      -- sit the player in the previewed vehicle's driver seat
+    hideHud = true,         -- hide minimap, GTA HUD, and detected framework HUDs while browsing
   },
 
   -- ── Misc ────────────────────────────────────────────────────────────────────

@@ -111,6 +111,10 @@ function SpawnOwnedVehicle(row, spawn, origin)
   local plate = row.plate and trimPlate(row.plate) or Nex.Bridge.Client.GetPlate(vehicle)
   Nex.Bridge.Client.VehicleGiveKeys(plate, vehicle, origin or "personal")
 
+  if Nex.Mileage and Nex.Mileage.Start then
+    Nex.Mileage.Start(plate, tonumber(row.garage_mileage) or tonumber(row.mileage) or 0)
+  end
+
   if not Nex.Config.Spawning.dontPutPlayerInVehicle then
     TaskWarpPedIntoVehicle(cache.ped, vehicle, -1)
   end
