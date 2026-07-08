@@ -520,28 +520,43 @@ function VehicleRow({
               )}
 
               {impounded && (
-                <div className="flex flex-col gap-2 px-5 py-3 text-[12.5px]">
-                  <div className="flex justify-between items-center">
-                    <span className="text-white/55">
-                      {imp.reason || t("impoundNoReason")}
-                    </span>
-                    {imp.fee > 0 && <span className="font-mono font-medium text-white/65">{fmt.money(imp.fee)}</span>}
+                <div className="flex flex-col gap-3 px-5 py-3.5">
+                  <span className="text-[12.5px] font-semibold text-white/75">{t("impoundInformation")}</span>
+
+                  <div className="flex flex-col gap-[7px] text-[12.5px]">
+                    <div className="flex items-start justify-between gap-4">
+                      <span className="text-white/45 flex-shrink-0">{t("impoundedReason")}</span>
+                      <span className="font-medium text-white/70 text-right">{imp.reason || t("impoundNoReason")}</span>
+                    </div>
+                    {imp.by && (
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="text-white/45 flex-shrink-0">{t("impoundedBy")}</span>
+                        <span className="font-medium text-white/70">{imp.by}</span>
+                      </div>
+                    )}
+                    {imp.fee > 0 && (
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="text-white/45 flex-shrink-0">{t("impoundCost")}</span>
+                        <span className="font-mono font-medium text-white/80">{fmt.money(imp.fee)}</span>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-white/45 flex-shrink-0">{t("impoundAvailable")}</span>
+                      <span className={`font-medium ${(imp.availableAt || 0) > now ? "font-mono text-white/70" : "text-white/80"}`}>
+                        {(imp.availableAt || 0) > now ? fmt.dateTime(imp.availableAt) : t("impoundAvailableImmediately")}
+                      </span>
+                    </div>
                   </div>
-                  {imp.by && (
-                    <div className="flex justify-between items-center text-white/45">
-                      <span>{t("impoundedBy")}</span>
-                      <span>{imp.by}</span>
+
+                  {impoundLocked && !imp.retrievable ? (
+                    <div className="px-3 py-2 rounded-[9px] bg-white/[0.03] border border-white/[0.08] text-[12px] leading-relaxed text-white/50">
+                      {t("impoundCollectionContact", imp.by || t("impound"))}
                     </div>
-                  )}
-                  {impounded && (imp.availableAt || 0) > now && (
-                    <div className="flex justify-between items-center text-white/45">
-                      <span>{t("impoundAvailable")}</span>
-                      <span className="font-mono">{fmt.dateTime(imp.availableAt)}</span>
+                  ) : !impoundLocked ? (
+                    <div className="px-3 py-2 rounded-[9px] bg-accent/[0.08] border border-accent/[0.22] text-[12px] leading-relaxed text-white/70">
+                      {t("impoundPlayerCanCollect")}
                     </div>
-                  )}
-                  {impoundLocked && !imp.retrievable && (
-                    <div className="text-white/45">{t("impoundCollectionContact", imp.by || t("impound"))}</div>
-                  )}
+                  ) : null}
                 </div>
               )}
 
