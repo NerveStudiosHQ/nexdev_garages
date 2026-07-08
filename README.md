@@ -61,8 +61,13 @@ fully editable (not escrowed), as is the whole `bridge/` folder.
 
 | File | What it controls |
 |---|---|
-| `config/main.lua` | Locale, currency/date format, framework selector, UI accent color, SQL auto-install, debug |
-| `config/garages.lua` | Garage, impound & interior locations |
+| `config/main.lua` | Locale, currency/date format, framework selector, UI accent color, cinematic mode, SQL auto-install, debug |
+| `config/public-garages.lua` | Public garage locations |
+| `config/job-garages.lua` | Job garage locations & spawner fleets |
+| `config/gang-garages.lua` | Gang garage locations |
+| `config/impound-locations.lua` | Impound lot locations |
+| `config/interior.lua` | Walk-in showroom interior |
+| `config/garage-defaults.lua` | Shared blip & marker defaults for the location files |
 | `config/custom-garages.lua` | Behaviour of the in-game garage editor |
 | `config/private-garages.lua` | Player-owned private garages + `/privategarages` command |
 | `config/impound.lua` | Impound command, lots, fees, timers, auto-impound |
