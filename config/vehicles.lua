@@ -41,6 +41,8 @@ Nex.Config.Transfers = {
   betweenPlayers = true,
   garageCost = 1250,                 -- cost to move a vehicle to a different garage
   hidePlayerNames = true,           -- show "ID 3" instead of character names
+  nearbyPlayerRadius = 10.0,         -- player transfers / shares / sales only list & allow
+                                     -- players within this many meters (false = whole server)
   blockUnregisteredGarages = false,  -- disallow transfers into garages added at runtime by other scripts
   playerBlacklist = {                -- spawn names that can never be transferred between players
     "spawnName",

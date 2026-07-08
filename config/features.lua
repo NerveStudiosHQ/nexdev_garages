@@ -53,12 +53,14 @@ Nex.Config.Features = {
     societyFund = false,
   },
 
-  -- Sell vehicle to another player from garage UI
+  -- Sell vehicle to another player from garage UI. The buyer gets a
+  -- confirmation popup and pays with cash or bank — whichever covers the price.
   sellVehicle = {
     enabled = true,
     minPrice = 0,
     maxPrice = 5000000,
     sellerReceives = "bank",
+    offerTimeoutSeconds = 30, -- how long the buyer has to accept the offer
   },
 
   -- Share keys: other players can take out your personal vehicle

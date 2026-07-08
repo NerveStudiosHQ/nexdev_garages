@@ -470,6 +470,26 @@ end)
 -- Transfers
 --
 
+-- Player-to-player actions (transfer / share / sell) only work on nearby
+-- players — both for the pickers and the server-side validation.
+---@return number|false radius in meters, or false when disabled
+local function nearbyPlayerRadius()
+  local radius = Nex.Config.Transfers.nearbyPlayerRadius
+  if radius == false then return false end
+  return tonumber(radius) or 10.0
+end
+
+---@param src integer
+---@param targetSrc integer
+---@param radius number
+---@return boolean
+local function isPlayerNearby(src, targetSrc, radius)
+  local ped = GetPlayerPed(src)
+  local targetPed = GetPlayerPed(targetSrc)
+  if not ped or ped == 0 or not targetPed or targetPed == 0 then return false end
+  return #(GetEntityCoords(ped) - GetEntityCoords(targetPed)) <= radius
+end
+
 lib.callback.register("nex_garages:server:get-transfer-options", function(src, plate, currentGarageId)
   local options = { garages = {}, players = {} }
 
@@ -539,8 +559,9 @@ lib.callback.register("nex_garages:server:get-transfer-options", function(src, p
   end
 
   if Nex.Config.Transfers.betweenPlayers then
+    local radius = nearbyPlayerRadius()
     for _, player in ipairs(Nex.Bridge.Server.GetPlayers()) do
-      if player.id ~= src then
+      if player.id ~= src and (not radius or isPlayerNearby(src, player.id, radius)) then
         options.players[#options.players + 1] = {
           id = player.id,
           name = Nex.Config.Transfers.hidePlayerNames and ("ID " .. player.id) or player.name
@@ -648,6 +669,11 @@ lib.callback.register("nex_garages:server:transfer-player", function(src, plate,
   local targetIdentifier = targetSrc and Nex.Bridge.Server.GetPlayerIdentifier(targetSrc)
   if not targetIdentifier then
     return { ok = false, notice = Locale.playerNotOnlineError }
+  end
+
+  local radius = nearbyPlayerRadius()
+  if radius and not isPlayerNearby(src, targetSrc, radius) then
+    return { ok = false, notice = Locale.playerNotNearbyError }
   end
 
   -- Owner-side script hook may veto
@@ -782,8 +808,9 @@ lib.callback.register("nex_garages:server:get-share-options", function(src, plat
   end
 
   local players = {}
+  local radius = nearbyPlayerRadius()
   for _, player in ipairs(Nex.Bridge.Server.GetPlayers()) do
-    if player.id ~= src then
+    if player.id ~= src and (not radius or isPlayerNearby(src, player.id, radius)) then
       players[#players + 1] = {
         id = player.id,
         identifier = Nex.Bridge.Server.GetPlayerIdentifier(player.id),
@@ -816,6 +843,21 @@ lib.callback.register("nex_garages:server:update-vehicle-share", function(src, p
       return { ok = true, shared = list }
     end
 
+    -- Granting access requires the target to be nearby; removals always work
+    local radius = nearbyPlayerRadius()
+    if radius then
+      local targetSrc
+      for _, player in ipairs(Nex.Bridge.Server.GetPlayers()) do
+        if Nex.Bridge.Server.GetPlayerIdentifier(player.id) == targetIdentifier then
+          targetSrc = player.id
+          break
+        end
+      end
+      if not targetSrc or not isPlayerNearby(src, targetSrc, radius) then
+        return { ok = false, notice = Locale.playerNotNearbyError }
+      end
+    end
+
     local maxShares = tonumber(cfg.maxShares) or 5
     if #list >= maxShares then
       return { ok = false, notice = localeFormat(Locale.vehicleShareLimit, maxShares) }
@@ -836,6 +878,13 @@ lib.callback.register("nex_garages:server:update-vehicle-share", function(src, p
   return { ok = true, shared = list }
 end)
 
+--
+-- Selling requires buyer consent: the seller's request only creates a pending
+-- offer; money and ownership move when the buyer accepts it in their UI.
+--
+
+local pendingSellOffers = {} -- buyerSrc -> { sellerSrc, plate, price, expiresAt }
+
 lib.callback.register("nex_garages:server:sell-vehicle", function(src, plate, targetId, price)
   local cfg = Nex.Config.Features and Nex.Config.Features.sellVehicle
   if not cfg or cfg.enabled == false then
@@ -845,7 +894,7 @@ lib.callback.register("nex_garages:server:sell-vehicle", function(src, plate, ta
   local row = Nex.DB.GetVehicleByPlate(plate)
   if not row then return { ok = false, notice = Locale.vehicleNotOwnedError } end
 
-  local origin, matchedIdentifier = resolveOwnership(src, row)
+  local origin = resolveOwnership(src, row)
   if origin ~= "personal" then
     return { ok = false, notice = Locale.vehicleNotYoursError }
   end
@@ -863,26 +912,159 @@ lib.callback.register("nex_garages:server:sell-vehicle", function(src, plate, ta
   end
 
   local targetSrc = tonumber(targetId)
+  if targetSrc == src then
+    return { ok = false, notice = Locale.actionNotAllowedError }
+  end
+
   local targetIdentifier = targetSrc and Nex.Bridge.Server.GetPlayerIdentifier(targetSrc)
   if not targetIdentifier then
     return { ok = false, notice = Locale.playerNotOnlineError }
   end
 
-  if not Nex.Bridge.Server.PlayerRemoveMoney(targetSrc, price, "bank") then
-    return { ok = false, notice = Locale.vehicleSellBuyerFunds }
+  local radius = nearbyPlayerRadius()
+  if radius and not isPlayerNearby(src, targetSrc, radius) then
+    return { ok = false, notice = Locale.playerNotNearbyError }
   end
 
-  local payoutType = cfg.sellerReceives or "bank"
-  Nex.Bridge.Server.PlayerAddMoney(src, price, payoutType)
+  -- One pending offer per buyer, one per vehicle
+  if pendingSellOffers[targetSrc] then
+    return { ok = false, notice = Locale.vehicleSellOfferBusy }
+  end
+  for _, offer in pairs(pendingSellOffers) do
+    if offer.plate == plate then
+      return { ok = false, notice = Locale.vehicleSellOfferBusy }
+    end
+  end
 
-  Nex.DB.UpdateOwner(targetIdentifier, matchedIdentifier, plate)
-  Nex.Features.UpdateShared(plate, {})
+  local sellerInfo = Nex.Bridge.Server.GetPlayerInfo(src)
+  local sellerName = Nex.Config.Transfers.hidePlayerNames and ("ID " .. src)
+    or (sellerInfo and sellerInfo.name or ("ID " .. src))
+
+  local timeoutSeconds = tonumber(cfg.offerTimeoutSeconds) or 30
+  local offer = {
+    sellerSrc = src,
+    plate = plate,
+    price = price,
+    expiresAt = os.time() + timeoutSeconds,
+  }
+  pendingSellOffers[targetSrc] = offer
+
+  TriggerClientEvent("nex_garages:client:sell-offer", targetSrc, {
+    sellerName = sellerName,
+    vehicleName = (row.nickname and row.nickname ~= "" and row.nickname)
+      or Nex.Bridge.Server.GetModelColumn(row) or plate,
+    plate = plate,
+    price = price,
+    timeoutSeconds = timeoutSeconds,
+  })
+
+  SetTimeout(timeoutSeconds * 1000, function()
+    if pendingSellOffers[targetSrc] ~= offer then return end
+    pendingSellOffers[targetSrc] = nil
+    TriggerClientEvent("nex_garages:client:sell-offer-ended", targetSrc)
+    if Nex.Bridge.Server.GetPlayerIdentifier(src) then
+      Nex.Bridge.Server.Notify(src, Locale.vehicleSellOfferExpired, "error")
+    end
+  end)
 
   local targetInfo = Nex.Bridge.Server.GetPlayerInfo(targetSrc)
-  Nex.Bridge.Server.Notify(targetSrc, localeFormat(Locale.vehiclePurchased, plate), "success")
+  local targetName = Nex.Config.Transfers.hidePlayerNames and ("ID " .. targetSrc)
+    or (targetInfo and targetInfo.name or tostring(targetSrc))
+  return { ok = true, pending = true, notice = localeFormat(Locale.vehicleSellOfferSent, targetName) }
+end)
 
-  Nex.Audit.Log(src, "sell", plate, nil, { buyer = targetIdentifier, price = price })
+lib.callback.register("nex_garages:server:sell-offer-respond", function(src, accept)
+  local offer = pendingSellOffers[src]
+  if not offer then return { ok = false } end
+  pendingSellOffers[src] = nil
 
-  local targetName = targetInfo and targetInfo.name or tostring(targetSrc)
-  return { ok = true, notice = localeFormat(Locale.vehicleSoldSuccess, targetName) }
+  local cfg = Nex.Config.Features and Nex.Config.Features.sellVehicle
+  local sellerOnline = Nex.Bridge.Server.GetPlayerIdentifier(offer.sellerSrc) ~= nil
+
+  if os.time() > offer.expiresAt then
+    return { ok = false, notice = Locale.sellOfferUnavailable }
+  end
+
+  if accept ~= true then
+    if sellerOnline then
+      Nex.Bridge.Server.Notify(offer.sellerSrc, Locale.vehicleSellOfferDeclined, "error")
+    end
+    return { ok = true }
+  end
+
+  if not sellerOnline then
+    return { ok = false, notice = Locale.sellOfferUnavailable }
+  end
+
+  -- Re-validate at accept time: the seller must still own the vehicle
+  local row = Nex.DB.GetVehicleByPlate(offer.plate)
+  if not row then return { ok = false, notice = Locale.sellOfferUnavailable } end
+
+  local origin, sellerIdentifier = resolveOwnership(offer.sellerSrc, row)
+  if origin ~= "personal" then
+    return { ok = false, notice = Locale.sellOfferUnavailable }
+  end
+
+  if Nex.Features.FinanceBlocks(row, "transfer") then
+    return { ok = false, notice = Locale.sellOfferUnavailable }
+  end
+
+  local buyerIdentifier = Nex.Bridge.Server.GetPlayerIdentifier(src)
+  if not buyerIdentifier then return { ok = false } end
+
+  -- The buyer pays with whichever account covers the price: cash, then bank
+  local account
+  if Nex.Bridge.Server.GetPlayerBalance(src, "cash") >= offer.price then
+    account = "cash"
+  elseif Nex.Bridge.Server.GetPlayerBalance(src, "bank") >= offer.price then
+    account = "bank"
+  end
+
+  if not account or not Nex.Bridge.Server.PlayerRemoveMoney(src, offer.price, account) then
+    Nex.Bridge.Server.Notify(offer.sellerSrc, Locale.vehicleSellBuyerFunds, "error")
+    return { ok = false, notice = Locale.notEnoughMoneyError }
+  end
+
+  Nex.Bridge.Server.PlayerAddMoney(offer.sellerSrc, offer.price, (cfg and cfg.sellerReceives) or "bank")
+
+  Nex.DB.UpdateOwner(buyerIdentifier, sellerIdentifier, offer.plate)
+  Nex.Features.UpdateShared(offer.plate, {})
+
+  local buyerInfo = Nex.Bridge.Server.GetPlayerInfo(src)
+  local buyerName = buyerInfo and buyerInfo.name or tostring(src)
+  Nex.Bridge.Server.Notify(offer.sellerSrc, localeFormat(Locale.vehicleSoldSuccess, buyerName), "success")
+
+  Nex.Audit.Log(offer.sellerSrc, "sell", offer.plate, nil, {
+    buyer = buyerIdentifier,
+    price = offer.price,
+    paidWith = account,
+  })
+  sendWebhook(offer.sellerSrc, Nex.Webhooks.VehiclePlayerTransfer, "Vehicle Sold", "success", {
+    { key = "Plate", value = offer.plate },
+    { key = "Price", value = offer.price },
+    { key = "Buyer", value = buyerName },
+  })
+
+  return { ok = true, notice = localeFormat(Locale.vehiclePurchased, offer.plate) }
+end)
+
+AddEventHandler("playerDropped", function()
+  local src = source
+
+  -- Buyer left: void their pending offer and tell the seller
+  local offer = pendingSellOffers[src]
+  if offer then
+    pendingSellOffers[src] = nil
+    if Nex.Bridge.Server.GetPlayerIdentifier(offer.sellerSrc) then
+      Nex.Bridge.Server.Notify(offer.sellerSrc, Locale.vehicleSellOfferDeclined, "error")
+    end
+  end
+
+  -- Seller left: void their outgoing offers and close the buyers' popups
+  for buyerSrc, o in pairs(pendingSellOffers) do
+    if o.sellerSrc == src then
+      pendingSellOffers[buyerSrc] = nil
+      TriggerClientEvent("nex_garages:client:sell-offer-ended", buyerSrc)
+    end
+  end
 end)
