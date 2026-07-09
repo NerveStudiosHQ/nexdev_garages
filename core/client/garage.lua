@@ -16,73 +16,45 @@ local function screenFadeIn(duration)
   DoScreenFadeIn(duration)
 end
 
----@param ped integer
----@param vehicle integer
----@param flags integer TaskLeaveVehicle flags (0 = walk out, 4160 = instant)
-local function taskLeaveVehicle(ped, vehicle, flags)
-  if not ped or ped == 0 or not DoesEntityExist(vehicle) then return end
-  if GetPedInVehicleSeat(vehicle, -1) ~= ped and not IsPedInVehicle(ped, vehicle, false) then return end
-  TaskLeaveVehicle(ped, vehicle, flags)
-end
-
----@param vehicle integer
----@param animated? boolean
----@param timeoutMs? number
-local function ejectVehicleOccupants(vehicle, animated, timeoutMs)
-  local leaveFlags = animated and 0 or 4160
-
+local function ejectVehicleOccupants(vehicle)
   for seat = -1, GetVehicleMaxNumberOfPassengers(vehicle) - 1 do
     local occupant = GetPedInVehicleSeat(vehicle, seat)
     if occupant and occupant ~= 0 then
-      taskLeaveVehicle(occupant, vehicle, leaveFlags)
+      TaskLeaveVehicle(occupant, vehicle, 4160)
     end
-  end
-
-  if not animated then return end
-
-  timeoutMs = tonumber(timeoutMs) or 4500
-  local deadline = GetGameTimer() + timeoutMs
-  while GetGameTimer() < deadline do
-    if not DoesEntityExist(vehicle) then return end
-
-    local occupied = false
-    for seat = -1, GetVehicleMaxNumberOfPassengers(vehicle) - 1 do
-      local occupant = GetPedInVehicleSeat(vehicle, seat)
-      if occupant and occupant ~= 0 then
-        occupied = true
-        break
-      end
-    end
-
-    -- Wait until everyone is out and the local player's door-close anim finishes
-    if not occupied
-      and not IsPedInVehicle(cache.ped, vehicle, true)
-      and not GetIsTaskActive(cache.ped, 2)
-    then
-      return
-    end
-
-    Wait(50)
   end
 end
 
----@return table
-local function getStoreAnimationConfig()
-  return Nex.Config.StoreAnimation or Nex.Config.Spawning.storeAnimation or {}
+-- storeAnimation.exitAnimationWhenDisabled: occupants leave with the regular
+-- door animation; waits until the local player is fully out (door closed, with
+-- a timeout) so the vehicle never vanishes mid-exit.
+local function exitVehicleOccupantsAnimated(vehicle)
+  for seat = -1, GetVehicleMaxNumberOfPassengers(vehicle) - 1 do
+    local occupant = GetPedInVehicleSeat(vehicle, seat)
+    if occupant and occupant ~= 0 then
+      TaskLeaveVehicle(occupant, vehicle, 0)
+    end
+  end
+
+  local deadline = GetGameTimer() + 7000
+  while GetGameTimer() < deadline do
+    if not DoesEntityExist(vehicle) then return end
+    if not IsPedInVehicle(cache.ped, vehicle, true) and not GetIsTaskActive(cache.ped, 2) then
+      return
+    end
+    Wait(50)
+  end
 end
 
 ---@param vehicle integer
 ---@return boolean continue
 local function runStorePresentation(vehicle)
-  local anim = getStoreAnimationConfig()
+  local anim = Nex.Config.Spawning.storeAnimation or {}
   if anim.enabled == false then return true end
 
   Nex.Bridge.Client.HideTextUI()
 
-  local progressMs = 0
-  if anim.showProgress ~= false then
-    progressMs = tonumber(anim.progressDuration) or 0
-  end
+  local progressMs = tonumber(anim.progressDuration) or 0
   if progressMs > 0 then
     if not DoesEntityExist(vehicle) then return false end
 
@@ -99,10 +71,7 @@ local function runStorePresentation(vehicle)
 
   if not DoesEntityExist(vehicle) then return false end
 
-  if anim.useFade == true then
-    awaitScreenFadeOut(tonumber(anim.fadeDuration) or 500)
-  end
-
+  awaitScreenFadeOut(tonumber(anim.fadeDuration) or 500)
   return true
 end
 
@@ -187,12 +156,10 @@ RegisterNetEvent("nex_garages:client:store-vehicle", function(garageId, _, _)
   storingVehicle = true
 
   CreateThread(function()
-    local anim = getStoreAnimationConfig()
+    local anim = Nex.Config.Spawning.storeAnimation or {}
     local fadeMs = tonumber(anim.fadeDuration) or 500
     local useAnimation = anim.enabled ~= false
-    local useFade = anim.useFade == true
-    local useExitAnimation = (useAnimation and not useFade)
-      or (not useAnimation and anim.exitAnimationWhenDisabled ~= false)
+    local useExitAnimation = not useAnimation and anim.exitAnimationWhenDisabled ~= false
 
     TriggerEvent("nex_garages:client:InsertVehicle:config", vehicle, row, origin)
 
@@ -202,7 +169,7 @@ RegisterNetEvent("nex_garages:client:store-vehicle", function(garageId, _, _)
     end
 
     if not DoesEntityExist(vehicle) then
-      if useAnimation and useFade then screenFadeIn(fadeMs) end
+      if useAnimation then screenFadeIn(fadeMs) end
       storingVehicle = false
       return Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
     end
@@ -217,7 +184,7 @@ RegisterNetEvent("nex_garages:client:store-vehicle", function(garageId, _, _)
     })
 
     if not success then
-      if useAnimation and useFade then screenFadeIn(fadeMs) end
+      if useAnimation then screenFadeIn(fadeMs) end
       storingVehicle = false
       return Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
     end
@@ -227,16 +194,17 @@ RegisterNetEvent("nex_garages:client:store-vehicle", function(garageId, _, _)
     end
 
     if useExitAnimation then
-      ejectVehicleOccupants(vehicle, true, anim.exitDuration)
+      exitVehicleOccupantsAnimated(vehicle)
+      Wait(100)
     else
-      ejectVehicleOccupants(vehicle, false)
+      ejectVehicleOccupants(vehicle)
       Wait(useAnimation and 100 or 250)
     end
 
     Nex.Bridge.Client.VehicleRemoveKeys(plate, vehicle, origin)
     DeleteVehicleEntity(vehicle)
 
-    if useAnimation and useFade then
+    if useAnimation then
       Wait(150)
       screenFadeIn(fadeMs)
     end
@@ -268,22 +236,21 @@ function TakeOutVehicleFromUi(plate, cb)
   local anim = Nex.Config.Features and Nex.Config.Features.takeoutAnimation or {}
   local fadeMs = tonumber(anim.fadeDuration) or 500
   local useAnim = anim.enabled ~= false
-  local useFade = anim.useFade == true
 
-  if useAnim and useFade then
+  if useAnim then
     awaitScreenFadeOut(fadeMs)
   end
 
   local spawned = SpawnOwnedVehicle(resp.row, CurrentGarage.spawn, resp.origin or "personal")
   if not spawned then
-    if useAnim and useFade then screenFadeIn(fadeMs) end
+    if useAnim then screenFadeIn(fadeMs) end
     TriggerServerEvent("nex_garages:server:takeout-failed", plate, garageId)
     return Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
   end
 
   TriggerServerEvent("nex_garages:server:takeout-success", plate)
 
-  if useAnim and useFade then
+  if useAnim then
     Wait(150)
     screenFadeIn(fadeMs)
   end

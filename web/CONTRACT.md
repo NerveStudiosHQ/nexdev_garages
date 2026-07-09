@@ -11,6 +11,7 @@ Single source of truth between `core/client/app.lua` and the React app.
 | `nex:openImpoundLot` | `{ plate, model, name, lots: string[], timeOptions: number[], locale, format }` | police `iv` command modal |
 | `nex:openPrivateGarages` | `{ garages: PrivGarage[], players: Player[], locale, format }` | `/privategarages` admin UI |
 | `nex:openPlateModal` | `{ plate, locale }` | `/vplate` admin modal |
+| `nex:openAuditLog` | `{ entries, plateFilter, actionFilter, actions, locale, format }` | `/garagelog` audit log panel (admin) |
 | `nex:openSellOffer` | `{ sellerName, vehicleName, plate, price, timeoutSeconds, locale, format }` | buyer-side confirmation for an incoming vehicle sale |
 | `nex:sellOfferEnded` | – | dismiss the sell-offer modal (expired / seller left); other views unaffected |
 | `nex:cinematicUpdate` | `{ vehicle: Vehicle, index, total, garageLabel, returnCost, locale, format, ui }` | cinematic garage browser HUD (open + every vehicle switch); overlay only — NUI focus is never taken, input stays in-game |
