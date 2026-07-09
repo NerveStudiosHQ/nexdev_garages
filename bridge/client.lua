@@ -249,6 +249,72 @@ function Nex.Bridge.Client.RemoveTarget(entity)
   end
 end
 
+---@param vehicle integer
+---@param garageId string
+---@param vehicleType "car"|"air"|"sea"
+function Nex.Bridge.Client.AddVehicleParkTarget(vehicle, garageId, vehicleType)
+  if not vehicle or vehicle == 0 or not DoesEntityExist(vehicle) then return end
+
+  local parkCfg = Nex.Config.ParkVehicle or {}
+  local targetCfg = parkCfg.target or {}
+  local resource = targetCfg.resource or Integrations.target.resource or "ox_target"
+  local label = targetCfg.label or Controls.storeVehicle.prompt
+  local distance = tonumber(targetCfg.distance) or 3.0
+  local optionName = ("nex_garages_park_%s"):format(garageId)
+
+  local onStore = function()
+    TriggerEvent("nex_garages:client:store-vehicle", garageId, vehicleType, false)
+  end
+
+  if resource == "ox_target" or (resource == "auto" and GetResourceState("ox_target") == "started") then
+    exports.ox_target:addLocalEntity(vehicle, {
+      {
+        name = optionName,
+        icon = targetCfg.icon or "warehouse",
+        label = label,
+        distance = distance,
+        canInteract = function(entity)
+          return cache.vehicle == entity and GetPedInVehicleSeat(entity, -1) == cache.ped
+        end,
+        onSelect = onStore,
+      },
+    })
+  elseif resource == "qb-target" or (resource == "auto" and GetResourceState("qb-target") == "started") then
+    exports["qb-target"]:AddTargetEntity(vehicle, {
+      options = {
+        {
+          label = label,
+          icon = "fas fa-warehouse",
+          action = onStore,
+          canInteract = function()
+            return cache.vehicle == vehicle and GetPedInVehicleSeat(vehicle, -1) == cache.ped
+          end,
+        },
+      },
+      distance = distance,
+    })
+  else
+    error("[nex_garages] No target system available — set Nex.Config.ParkVehicle.target.resource")
+  end
+end
+
+---@param vehicle integer
+---@param garageId string
+function Nex.Bridge.Client.RemoveVehicleParkTarget(vehicle, garageId)
+  if not vehicle or vehicle == 0 then return end
+
+  local parkCfg = Nex.Config.ParkVehicle or {}
+  local targetCfg = parkCfg.target or {}
+  local resource = targetCfg.resource or Integrations.target.resource or "ox_target"
+  local optionName = ("nex_garages_park_%s"):format(garageId)
+
+  if resource == "ox_target" or (resource == "auto" and GetResourceState("ox_target") == "started") then
+    exports.ox_target:removeLocalEntity(vehicle, optionName)
+  elseif resource == "qb-target" or (resource == "auto" and GetResourceState("qb-target") == "started") then
+    exports["qb-target"]:RemoveTargetEntity(vehicle)
+  end
+end
+
 --
 -- Notifications
 --

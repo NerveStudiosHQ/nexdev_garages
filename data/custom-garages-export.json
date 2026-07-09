@@ -1,0 +1,186 @@
+{
+    "exportedAt": "2026-07-09T02:19:50Z",
+    "garages": [
+        {
+            "vehicleClasses": [
+                "D",
+                "C",
+                "B",
+                "A",
+                "S"
+            ],
+            "hideMarkers": true,
+            "coords": {
+                "z": 30.81,
+                "y": -805.17,
+                "x": 215.09
+            },
+            "storeFee": 0,
+            "maxVehicles": 0,
+            "name": "Legion Square",
+            "restrictions": [],
+            "distance": 15,
+            "type": "car",
+            "blip": {
+                "scale": 0.7,
+                "color": 0,
+                "id": 357
+            },
+            "showBlip": true,
+            "spawn": {
+                "z": 30.78,
+                "y": -802.02,
+                "x": 216.84,
+                "h": 69.82
+            },
+            "garageType": "personal"
+        },
+        {
+            "vehicleClasses": [],
+            "hideMarkers": true,
+            "coords": {
+                "z": 45.44,
+                "y": -215.95,
+                "x": -59.57
+            },
+            "storeFee": 0,
+            "maxVehicles": 0,
+            "name": "Test Garage 1",
+            "restrictions": [],
+            "distance": 15,
+            "type": "car",
+            "blip": {
+                "scale": 0.7,
+                "color": 0,
+                "id": 357
+            },
+            "showBlip": true,
+            "spawn": {
+                "z": 44.84,
+                "y": -216.35,
+                "x": -59.72,
+                "h": 159.6
+            },
+            "garageType": "personal"
+        },
+        {
+            "vehicleClasses": [],
+            "hideMarkers": true,
+            "coords": {
+                "z": 32.81,
+                "y": -523.94,
+                "x": -1289.28
+            },
+            "storeFee": 0,
+            "maxVehicles": 0,
+            "name": "fefefefefef",
+            "restrictions": [],
+            "distance": 15,
+            "type": "car",
+            "blip": {
+                "scale": 0.7,
+                "color": 0,
+                "id": 357
+            },
+            "showBlip": true,
+            "spawn": {
+                "z": 32.49,
+                "y": -519.56,
+                "x": -1291.66,
+                "h": 28.7
+            },
+            "garageType": "personal"
+        },
+        {
+            "vehicleClasses": [],
+            "hideMarkers": true,
+            "coords": {
+                "z": 45.24,
+                "y": -364.35,
+                "x": 271.58
+            },
+            "storeFee": 0,
+            "maxVehicles": 0,
+            "name": "nex.dev",
+            "restrictions": [],
+            "distance": 5,
+            "type": "car",
+            "blip": {
+                "scale": 0.7,
+                "color": 0,
+                "id": 357
+            },
+            "showBlip": true,
+            "spawn": {
+                "z": 45.24,
+                "y": -364.35,
+                "x": 271.58,
+                "h": 150.1
+            },
+            "garageType": "personal"
+        },
+        {
+            "vehicleClasses": [],
+            "hideMarkers": true,
+            "coords": {
+                "z": 45.28,
+                "y": -371.48,
+                "x": 273.33
+            },
+            "storeFee": 0,
+            "maxVehicles": 0,
+            "name": "nex.dev2",
+            "restrictions": [],
+            "distance": 5,
+            "type": "car",
+            "blip": {
+                "scale": 0.7,
+                "color": 0,
+                "id": 357
+            },
+            "showBlip": true,
+            "spawn": {
+                "z": 43.78,
+                "y": -371.26,
+                "x": 246.36,
+                "h": 83.4
+            },
+            "garageType": "personal"
+        },
+        {
+            "vehicleClasses": [
+                "D",
+                "C",
+                "B",
+                "A",
+                "S"
+            ],
+            "hideMarkers": true,
+            "coords": {
+                "z": 31.1,
+                "y": -808.57,
+                "x": 188.11
+            },
+            "storeFee": 0,
+            "maxVehicles": 0,
+            "name": "test",
+            "restrictions": [],
+            "distance": 15,
+            "type": "car",
+            "blip": {
+                "scale": 0.7,
+                "color": 0,
+                "id": 357
+            },
+            "showBlip": true,
+            "spawn": {
+                "z": 30.56,
+                "y": -822.02,
+                "x": 181.71,
+                "h": 64.0
+            },
+            "garageType": "personal"
+        }
+    ],
+    "count": 6
+}

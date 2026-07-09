@@ -21,4 +21,6 @@ Nex.Config.CustomGarages = {
     air = "frogger",
     sea = "seashark",
   },
+  -- Custom garage export button writes JSON here (relative to this resource)
+  exportPath = "data/custom-garages-export.json",
 }

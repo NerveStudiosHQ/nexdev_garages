@@ -55,7 +55,7 @@ Nex.Config = {
   -- garages always keep the classic menu, and the classic panel still opens
   -- when nothing is parked here (so vehicles stored elsewhere stay manageable).
   CinematicGarage = {
-    enabled = true,
+    enabled = false,
     camera = {                            -- offsets relative to the previewed vehicle
       coords = vector3(3.0, 5.5, 0.3),    -- camera position offset
       focus = vector3(-0.75, 1.2, 0.0),   -- look-at offset

@@ -4,8 +4,7 @@ import { makeFormatters, makeT } from "../lib/format"
 import { Modal, PrimaryButton, OutlineButton } from "./ui"
 
 /** Buyer-side confirmation for an incoming vehicle sale offer.
-    Nothing is charged until the buyer accepts; closing without answering
-    counts as a decline. */
+    Nothing is charged until the buyer accepts and picks a payment method. */
 export default function SellOfferModal({ open, data, onClose, flash }) {
   const t = makeT(data?.locale)
   const fmt = makeFormatters(data?.format)
@@ -26,8 +25,6 @@ export default function SellOfferModal({ open, data, onClose, flash }) {
 
     return () => {
       clearInterval(timer)
-      // Closed without answering (Escape / overlay click) — decline so the
-      // seller isn't left waiting for the timeout
       if (!respondedRef.current) {
         fetchNui("nex:sellOfferRespond", { accept: false }, { ok: true })
       }
@@ -36,16 +33,27 @@ export default function SellOfferModal({ open, data, onClose, flash }) {
 
   if (!data) return null
 
-  const respond = async (accept) => {
+  const cash = data.balances?.cash ?? 0
+  const bank = data.balances?.bank ?? 0
+  const price = data.price ?? 0
+  const useChoice = data.buyerPayment !== "auto"
+  const allowSplit = data.allowSplitPayment !== false
+
+  const cashOk = cash >= price
+  const bankOk = bank >= price
+  const splitOk = allowSplit && cash + bank >= price
+
+  const respond = async (accept, paymentMethod) => {
     if (busy || respondedRef.current) return
     setBusy(true)
     respondedRef.current = true
-    const resp = await fetchNui("nex:sellOfferRespond", { accept }, { ok: true })
+    const resp = await fetchNui("nex:sellOfferRespond", { accept, paymentMethod }, { ok: true })
     if (resp?.notice) flash(resp.notice)
     onClose()
   }
 
   const expired = secondsLeft <= 0
+  const disabled = busy || expired
 
   return (
     <Modal
@@ -53,17 +61,45 @@ export default function SellOfferModal({ open, data, onClose, flash }) {
       onClose={() => respond(false)}
       title={t("sellOfferTitle")}
       footer={
-        <>
-          <PrimaryButton
-            onClick={() => respond(true)}
-            className={busy || expired ? "opacity-40 pointer-events-none" : ""}
-          >
-            {t("sellOfferAccept")} · {fmt.money(data.price)}
-          </PrimaryButton>
-          <OutlineButton muted onClick={() => respond(false)} className={busy ? "opacity-40 pointer-events-none" : ""}>
-            {t("sellOfferDecline")}
-          </OutlineButton>
-        </>
+        useChoice ? (
+          <>
+            <PrimaryButton
+              onClick={() => respond(true, "cash")}
+              className={disabled || !cashOk ? "opacity-40 pointer-events-none" : ""}
+            >
+              {t("sellOfferPayCash")} · {fmt.money(price)}
+            </PrimaryButton>
+            <PrimaryButton
+              onClick={() => respond(true, "bank")}
+              className={disabled || !bankOk ? "opacity-40 pointer-events-none" : ""}
+            >
+              {t("sellOfferPayBank")} · {fmt.money(price)}
+            </PrimaryButton>
+            {allowSplit && (
+              <OutlineButton
+                onClick={() => respond(true, "split")}
+                className={disabled || !splitOk || (cashOk || bankOk) ? "opacity-40 pointer-events-none" : ""}
+              >
+                {t("sellOfferPaySplit")} · {fmt.money(price)}
+              </OutlineButton>
+            )}
+            <OutlineButton muted onClick={() => respond(false)} className={busy ? "opacity-40 pointer-events-none" : ""}>
+              {t("sellOfferDecline")}
+            </OutlineButton>
+          </>
+        ) : (
+          <>
+            <PrimaryButton
+              onClick={() => respond(true, "auto")}
+              className={disabled || (!cashOk && !bankOk && !splitOk) ? "opacity-40 pointer-events-none" : ""}
+            >
+              {t("sellOfferAccept")} · {fmt.money(price)}
+            </PrimaryButton>
+            <OutlineButton muted onClick={() => respond(false)} className={busy ? "opacity-40 pointer-events-none" : ""}>
+              {t("sellOfferDecline")}
+            </OutlineButton>
+          </>
+        )
       }
     >
       <div className="text-[13px] text-white/70 leading-relaxed">
@@ -82,8 +118,20 @@ export default function SellOfferModal({ open, data, onClose, flash }) {
         </div>
         <div className="flex items-center justify-between gap-3 px-4 py-[11px] text-[12.5px]">
           <span className="text-white/50">{t("sellOfferPrice")}</span>
-          <span className="font-mono text-[15px] font-semibold text-white">{fmt.money(data.price)}</span>
+          <span className="font-mono text-[15px] font-semibold text-white">{fmt.money(price)}</span>
         </div>
+        {useChoice && (
+          <>
+            <div className="flex items-center justify-between gap-3 px-4 py-[11px] text-[12.5px]">
+              <span className="text-white/50">{t("sellOfferBalanceCash")}</span>
+              <span className={`font-mono ${cashOk ? "text-emerald-300/90" : "text-white/70"}`}>{fmt.money(cash)}</span>
+            </div>
+            <div className="flex items-center justify-between gap-3 px-4 py-[11px] text-[12.5px]">
+              <span className="text-white/50">{t("sellOfferBalanceBank")}</span>
+              <span className={`font-mono ${bankOk ? "text-emerald-300/90" : "text-white/70"}`}>{fmt.money(bank)}</span>
+            </div>
+          </>
+        )}
       </div>
 
       <div className="text-[12px] text-white/40 text-center">

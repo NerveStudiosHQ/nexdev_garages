@@ -130,6 +130,7 @@ local function pushOverlayUpdate()
     payload.locale = uiCtx.locale
     payload.format = uiCtx.format
     payload.ui = uiCtx.ui
+    payload.features = uiCtx.features
   end
 
   sendOverlay("nex:cinematicUpdate", payload)

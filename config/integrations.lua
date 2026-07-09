@@ -21,7 +21,7 @@ Nex.Config.Integrations = {
   },
 
   radial = {
-    enabled = false,
+    enabled = false, -- deprecated: use Nex.Config.ParkVehicle.method = "radial"
     resource = "ox_lib",
   },
 }

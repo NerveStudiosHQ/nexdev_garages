@@ -148,7 +148,7 @@ function ActionsDrawer({ actions, fmt, t }) {
 }
 
 export default function CinematicOverlay({ data, actions }) {
-  const { vehicle, index, total, garageLabel, returnCost, effects, locale, format } = data || {}
+  const { vehicle, index, total, garageLabel, returnCost, effects, features, locale, format } = data || {}
   const t = makeT(locale)
   const fmt = makeFormatters(format)
 
@@ -259,6 +259,23 @@ export default function CinematicOverlay({ data, actions }) {
               <span className="inline-flex items-center h-[21px] px-[7px] text-[11px] font-bold text-white/90 border border-white/[0.22] rounded-[6px] whitespace-nowrap bg-white/[0.06]">
                 {vehicle.speedClassLabel || vehicle.speedClass}
               </span>
+            )}
+          </div>
+        )}
+
+        {features?.vehicleMods && (vehicle.engineModLabel || vehicle.turboLabel) && (
+          <div className="flex flex-col gap-2.5 px-5 py-3.5 border-t border-white/[0.08]">
+            {features?.showEngineMod && vehicle.engineModLabel && (
+              <div className="flex items-center justify-between gap-3 text-[12.5px]">
+                <span className="text-white/45">{t("vehicleEngineUpgrade")}</span>
+                <span className="font-medium text-white/75">{vehicle.engineModLabel}</span>
+              </div>
+            )}
+            {features?.showTurbo && vehicle.turboLabel && (
+              <div className="flex items-center justify-between gap-3 text-[12.5px]">
+                <span className="text-white/45">{t("vehicleTurbo")}</span>
+                <span className="font-medium text-white/75">{vehicle.turboLabel}</span>
+              </div>
             )}
           </div>
         )}

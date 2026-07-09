@@ -1054,6 +1054,58 @@ end)
 
 local pendingSellOffers = {} -- buyerSrc -> { sellerSrc, plate, price, expiresAt }
 
+---@param src integer
+---@param price number
+---@param method "cash"|"bank"|"split"|"auto"
+---@return boolean ok, string|nil paidWith, table paid { cash: number, bank: number }
+local function chargeBuyerForSale(src, price, method)
+  method = method or "auto"
+  local cash = Nex.Bridge.Server.GetPlayerBalance(src, "cash")
+  local bank = Nex.Bridge.Server.GetPlayerBalance(src, "bank")
+
+  if method == "cash" then
+    if cash < price then return false end
+    if not Nex.Bridge.Server.PlayerRemoveMoney(src, price, "cash") then return false end
+    return true, "cash", { cash = price, bank = 0 }
+  end
+
+  if method == "bank" then
+    if bank < price then return false end
+    if not Nex.Bridge.Server.PlayerRemoveMoney(src, price, "bank") then return false end
+    return true, "bank", { cash = 0, bank = price }
+  end
+
+  if method == "split" then
+    if cash + bank < price then return false end
+    local fromCash = math.min(cash, price)
+    local fromBank = price - fromCash
+    if fromCash > 0 and not Nex.Bridge.Server.PlayerRemoveMoney(src, fromCash, "cash") then return false end
+    if fromBank > 0 and not Nex.Bridge.Server.PlayerRemoveMoney(src, fromBank, "bank") then
+      if fromCash > 0 then Nex.Bridge.Server.PlayerAddMoney(src, fromCash, "cash") end
+      return false
+    end
+    local paidWith = fromCash > 0 and fromBank > 0 and "split" or (fromCash > 0 and "cash" or "bank")
+    return true, paidWith, { cash = fromCash, bank = fromBank }
+  end
+
+  if cash >= price and Nex.Bridge.Server.PlayerRemoveMoney(src, price, "cash") then
+    return true, "cash", { cash = price, bank = 0 }
+  end
+  if bank >= price and Nex.Bridge.Server.PlayerRemoveMoney(src, price, "bank") then
+    return true, "bank", { cash = 0, bank = price }
+  end
+
+  return false
+end
+
+---@param src integer
+---@param paid table { cash: number, bank: number }
+local function refundBuyerForSale(src, paid)
+  if not paid then return end
+  if (paid.cash or 0) > 0 then Nex.Bridge.Server.PlayerAddMoney(src, paid.cash, "cash") end
+  if (paid.bank or 0) > 0 then Nex.Bridge.Server.PlayerAddMoney(src, paid.bank, "bank") end
+end
+
 lib.callback.register("nex_garages:server:sell-vehicle", function(src, plate, targetId, price)
   local cfg = Nex.Config.Features and Nex.Config.Features.sellVehicle
   if not cfg or cfg.enabled == false then
@@ -1125,6 +1177,12 @@ lib.callback.register("nex_garages:server:sell-vehicle", function(src, plate, ta
     plate = plate,
     price = price,
     timeoutSeconds = timeoutSeconds,
+    buyerPayment = cfg.buyerPayment or "choice",
+    allowSplitPayment = cfg.allowSplitPayment ~= false,
+    balances = {
+      cash = Nex.Bridge.Server.GetPlayerBalance(targetSrc, "cash"),
+      bank = Nex.Bridge.Server.GetPlayerBalance(targetSrc, "bank"),
+    },
   })
 
   SetTimeout(timeoutSeconds * 1000, function()
@@ -1142,7 +1200,7 @@ lib.callback.register("nex_garages:server:sell-vehicle", function(src, plate, ta
   return { ok = true, pending = true, notice = localeFormat(Locale.vehicleSellOfferSent, targetName) }
 end)
 
-lib.callback.register("nex_garages:server:sell-offer-respond", function(src, accept)
+lib.callback.register("nex_garages:server:sell-offer-respond", function(src, accept, paymentMethod)
   local offer = pendingSellOffers[src]
   if not offer then return { ok = false } end
   pendingSellOffers[src] = nil
@@ -1203,15 +1261,18 @@ lib.callback.register("nex_garages:server:sell-offer-respond", function(src, acc
     return { ok = false }
   end
 
-  -- The buyer pays with whichever account covers the price: cash, then bank
-  local account
-  if Nex.Bridge.Server.GetPlayerBalance(src, "cash") >= offer.price then
-    account = "cash"
-  elseif Nex.Bridge.Server.GetPlayerBalance(src, "bank") >= offer.price then
-    account = "bank"
+  -- Charge the buyer using their chosen payment method (cash, bank, or split)
+  local payMode = paymentMethod
+  if cfg and cfg.buyerPayment == "auto" then
+    payMode = "auto"
+  elseif payMode ~= "cash" and payMode ~= "bank" and payMode ~= "split" then
+    payMode = "auto"
+  elseif payMode == "split" and cfg and cfg.allowSplitPayment == false then
+    payMode = "auto"
   end
 
-  if not account or not Nex.Bridge.Server.PlayerRemoveMoney(src, offer.price, account) then
+  local charged, paidWith, paid = chargeBuyerForSale(src, offer.price, payMode)
+  if not charged then
     unlock()
     Nex.Bridge.Server.Notify(offer.sellerSrc, Locale.vehicleSellBuyerFunds, "error")
     return { ok = false, notice = Locale.notEnoughMoneyError }
@@ -1219,8 +1280,7 @@ lib.callback.register("nex_garages:server:sell-offer-respond", function(src, acc
 
   local updated = Nex.DB.UpdateOwner(buyerIdentifier, sellerIdentifier, offer.plate)
   if not updated or updated == 0 then
-    -- Ownership flip failed: refund the buyer; never pay the seller
-    Nex.Bridge.Server.PlayerAddMoney(src, offer.price, account)
+    refundBuyerForSale(src, paid)
     unlock()
     return { ok = false, notice = Locale.sellOfferUnavailable }
   end
@@ -1236,7 +1296,9 @@ lib.callback.register("nex_garages:server:sell-offer-respond", function(src, acc
   Nex.Audit.Log(offer.sellerSrc, "sell", offer.plate, nil, {
     buyer = buyerIdentifier,
     price = offer.price,
-    paidWith = account,
+    paidWith = paidWith,
+    paidCash = paid and paid.cash or 0,
+    paidBank = paid and paid.bank or 0,
   })
   sendWebhook(offer.sellerSrc, Nex.Webhooks.VehiclePlayerTransfer, "Vehicle Sold", "success", {
     { key = "Plate", value = offer.plate },

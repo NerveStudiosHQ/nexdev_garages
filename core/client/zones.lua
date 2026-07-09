@@ -15,12 +15,33 @@ local handles = {
 
 local promptState = nil -- nil | "onFoot" | "inVehicle" (what the current TextUI shows)
 local locationCache = nil
+local vehicleParkTarget = { garageId = nil, vehicle = nil }
 
 function getAvailableGarageLocations()
   if not locationCache then
     locationCache = lib.callback.await("nex_garages:server:get-available-garage-locations", false)
   end
   return locationCache or {}
+end
+
+---@return "textUi"|"radial"|"ox_target"
+local function parkMethod()
+  local cfg = Nex.Config.ParkVehicle
+  if cfg and cfg.method and cfg.method ~= "" then
+    return cfg.method
+  end
+  if Nex.Config.Integrations.radial.enabled then
+    return "radial"
+  end
+  return "textUi"
+end
+
+local function clearVehicleParkTarget()
+  if vehicleParkTarget.vehicle and vehicleParkTarget.garageId then
+    Nex.Bridge.Client.RemoveVehicleParkTarget(vehicleParkTarget.vehicle, vehicleParkTarget.garageId)
+  end
+  vehicleParkTarget.garageId = nil
+  vehicleParkTarget.vehicle = nil
 end
 
 --
@@ -33,6 +54,7 @@ local function clearAll()
   for _, point in ipairs(handles.points) do point:remove() end
   for _, ped in ipairs(handles.peds) do Nex.Bridge.Client.RemoveTarget(ped) end
 
+  clearVehicleParkTarget()
   handles = { blips = {}, zones = {}, points = {}, peds = {} }
   promptState = nil
 end
@@ -87,6 +109,7 @@ local function onZoneTick(garageId, garage)
   -- guard the tick would flip the prompt to "store vehicle" mid-cinematic
   if IsCinematicGarageOpen and IsCinematicGarageOpen() then return end
 
+  local method = parkMethod()
   local drivingVehicle = cache.vehicle and GetPedInVehicleSeat(cache.vehicle, -1) == cache.ped or false
   local control = currentPromptFor(garage, drivingVehicle)
 
@@ -98,10 +121,27 @@ local function onZoneTick(garageId, garage)
     end
   end
 
-  -- Refresh the prompt when hopping in/out of a vehicle inside the zone
+  if drivingVehicle and method == "ox_target" and garage.garageType ~= "impound" then
+    if promptState then
+      Nex.Bridge.Client.HideTextUI()
+      Nex.Bridge.Client.RadialMenuRemove(garageId)
+      promptState = nil
+    end
+
+    if vehicleParkTarget.garageId ~= garageId or vehicleParkTarget.vehicle ~= cache.vehicle then
+      clearVehicleParkTarget()
+      Nex.Bridge.Client.AddVehicleParkTarget(cache.vehicle, garageId, garage.type)
+      vehicleParkTarget.garageId = garageId
+      vehicleParkTarget.vehicle = cache.vehicle
+    end
+    return
+  end
+
+  clearVehicleParkTarget()
+
   local wanted = drivingVehicle and "inVehicle" or "onFoot"
   if promptState ~= wanted then
-    if Nex.Config.Integrations.radial.enabled then
+    if method == "radial" then
       Nex.Bridge.Client.RadialMenuAdd(garageId, control.prompt, trigger)
     else
       Nex.Bridge.Client.ShowTextUI(control.prompt)
@@ -109,7 +149,7 @@ local function onZoneTick(garageId, garage)
     promptState = wanted
   end
 
-  if Nex.Config.Integrations.radial.enabled then return end
+  if method == "radial" then return end
 
   if IsControlJustPressed(0, control.key) then
     trigger()
@@ -117,7 +157,9 @@ local function onZoneTick(garageId, garage)
 end
 
 local function onZoneLeave(garageId)
-  if Nex.Config.Integrations.radial.enabled then
+  clearVehicleParkTarget()
+
+  if parkMethod() == "radial" then
     Nex.Bridge.Client.RadialMenuRemove(garageId)
   else
     Nex.Bridge.Client.HideTextUI()
@@ -199,5 +241,6 @@ end)
 
 AddEventHandler("onResourceStop", function(resourceName)
   if GetCurrentResourceName() ~= resourceName then return end
+  clearVehicleParkTarget()
   for _, ped in ipairs(handles.peds) do DeleteEntity(ped) end
 end)

@@ -1,8 +1,3 @@
-shared_script "@ReaperV4/imports/bypass.lua"
-shared_script "@ReaperV4/imports/bypass_s.lua"
-shared_script "@ReaperV4/imports/bypass_c.lua"
-lua54 "yes" -- needed for Reaper
-
 fx_version "cerulean"
 game "gta5"
 lua54 "yes"
@@ -19,6 +14,9 @@ shared_scripts {
   "config/features.lua",
   "config/integrations.lua",
   "config/controls.lua",
+  "config/park-vehicle.lua",
+  "config/store-animation.lua",
+  "config/vehicle-mods.lua",
   "config/vehicles.lua",
   "config/vehicle-images.lua",
   "config/impound.lua",

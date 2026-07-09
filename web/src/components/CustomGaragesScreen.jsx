@@ -100,16 +100,11 @@ export default function CustomGaragesScreen({ data, onClose, flash }) {
 
   const exportGarages = async () => {
     const resp = await fetchNui("nex:customGarage:export", {}, { ok: true, garages: [] })
-    if (!resp.ok || !resp.garages) return
-
-    const blob = new Blob([JSON.stringify({ garages: resp.garages }, null, 2)], { type: "application/json" })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement("a")
-    link.href = url
-    link.download = "nex-garages-export.json"
-    link.click()
-    URL.revokeObjectURL(url)
-    flash(t("customGarageExportSuccess"))
+    if (!resp.ok) {
+      if (resp.notice) flash(resp.notice)
+      return
+    }
+    flash(resp.notice || t("customGarageExportSuccess"))
   }
 
   const importGarages = () => {

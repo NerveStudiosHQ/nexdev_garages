@@ -104,6 +104,31 @@ function MapVehiclesForUi(rows)
       end
     end
 
+    local engineMod = nil
+    local engineModLabel = nil
+    local turbo = nil
+    local turboLabel = nil
+    local modsCfg = Nex.Config.VehicleMods or {}
+    if modsCfg.enabled ~= false then
+      local props = Nex.DecodeRowVehicleProps(row)
+      if props then
+        if modsCfg.showEngine ~= false then
+          local level = Nex.ParseVehicleEngineMod(props)
+          if level ~= nil then
+            engineMod = level
+            engineModLabel = Nex.FormatEngineModLabel(level)
+          end
+        end
+        if modsCfg.showTurbo ~= false then
+          local hasTurbo = Nex.ParseVehicleTurbo(props)
+          if hasTurbo ~= nil then
+            turbo = hasTurbo
+            turboLabel = hasTurbo and Locale.vehicleTurboInstalled or Locale.vehicleTurboNone
+          end
+        end
+      end
+    end
+
     vehicles[#vehicles + 1] = {
       plate = trimPlate(row.plate),
       name = GetRowDisplayName(row),
@@ -134,6 +159,10 @@ function MapVehiclesForUi(rows)
       image = imageUrl,
       speedClass = speedClass,
       speedClassLabel = speedClassLabel,
+      engineMod = engineMod,
+      engineModLabel = engineModLabel,
+      turbo = turbo,
+      turboLabel = turboLabel,
     }
   end
 
@@ -161,6 +190,7 @@ end
 
 local function buildFeaturesUiPayload()
   local cfg = Nex.Config.Features or {}
+  local modsCfg = Nex.Config.VehicleMods or {}
   return {
     pins = cfg.pins and cfg.pins.enabled ~= false,
     repair = cfg.repair and cfg.repair.enabled ~= false,
@@ -168,6 +198,9 @@ local function buildFeaturesUiPayload()
     sell = cfg.sellVehicle and cfg.sellVehicle.enabled ~= false,
     track = cfg.trackBlip and cfg.trackBlip.enabled ~= false,
     mileage = cfg.mileage and cfg.mileage.enabled ~= false,
+    vehicleMods = modsCfg.enabled ~= false,
+    showEngineMod = modsCfg.showEngine ~= false,
+    showTurbo = modsCfg.showTurbo ~= false,
   }
 end
 
@@ -259,6 +292,7 @@ RegisterNetEvent("nex_garages:client:open-garage", function(garageId, vehicleTyp
     local opened = OpenCinematicGarage(garageId, garage, result.vehicles or {}, {
       locale = getUiLocale(),
       format = getUiFormat(),
+      features = buildFeaturesUiPayload(),
       ui = {
         accent = Nex.Config.UI and Nex.Config.UI.accentColor or nil,
         accentText = Nex.Config.UI and Nex.Config.UI.accentTextColor or nil,
@@ -321,7 +355,12 @@ end)
 
 RegisterNUICallback("nex:sellOfferRespond", function(body, cb)
   sellOfferActive = false
-  local resp = lib.callback.await("nex_garages:server:sell-offer-respond", false, body.accept == true)
+  local resp = lib.callback.await(
+    "nex_garages:server:sell-offer-respond",
+    false,
+    body.accept == true,
+    body.paymentMethod
+  )
   cb(resp or { ok = false })
 end)
 

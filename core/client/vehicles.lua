@@ -144,15 +144,7 @@ end
 ---@param row table
 ---@return table|nil props
 local function decodeRowProps(row)
-  if not row then return nil end
-  local col = Nex.Config.Framework == "ESX" and row.vehicle or row.mods
-  if type(col) == "string" and col ~= "" then
-    local ok, props = pcall(json.decode, col)
-    if ok and type(props) == "table" then return props end
-  elseif type(col) == "table" then
-    return col
-  end
-  return nil
+  return Nex.DecodeRowVehicleProps(row)
 end
 
 ---@param row table

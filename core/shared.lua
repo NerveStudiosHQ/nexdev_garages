@@ -56,6 +56,55 @@ function localeFormat(str, value)
   return (str:gsub("%%{value}", tostring(value)))
 end
 
+---@param row table
+---@return table|nil
+function Nex.DecodeRowVehicleProps(row)
+  if not row then return nil end
+
+  local col = Nex.Config.Framework == "ESX" and row.vehicle or row.mods
+  if type(col) == "string" and col ~= "" then
+    local ok, props = pcall(json.decode, col)
+    if ok and type(props) == "table" then return props end
+  elseif type(col) == "table" then
+    return col
+  end
+
+  return nil
+end
+
+---@param props table|nil
+---@return integer|nil level -1 = stock
+function Nex.ParseVehicleEngineMod(props)
+  if not props or type(props) ~= "table" then return nil end
+
+  local level = props.modEngine
+  if level == nil and type(props.mods) == "table" then
+    level = props.mods[11] or props.mods["11"]
+  end
+
+  if level == nil then return -1 end
+  return tonumber(level) or -1
+end
+
+---@param props table|nil
+---@return boolean|nil
+function Nex.ParseVehicleTurbo(props)
+  if not props or type(props) ~= "table" then return nil end
+
+  local turbo = props.modTurbo
+  if turbo == nil then turbo = props.turbo end
+  if turbo == nil then return false end
+
+  return turbo == true or turbo == 1
+end
+
+---@param level integer
+---@return string
+function Nex.FormatEngineModLabel(level)
+  if level < 0 then return Locale.vehicleModStock or "Stock" end
+  return localeFormat(Locale.vehicleEngineModLevel or "Level %{value}", level + 1)
+end
+
 --
 -- Generic helpers
 --

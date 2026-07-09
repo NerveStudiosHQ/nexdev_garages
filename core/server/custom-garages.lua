@@ -515,6 +515,42 @@ lib.callback.register("nex_garages:server:custom-garage-delete", function(src, d
   return { ok = true, garages = allGaragesForAdmin() }
 end)
 
+---@param exportList table[]
+---@return boolean ok, string path
+local function writeCustomGarageExportFile(exportList)
+  local cfg = Nex.Config.CustomGarages or {}
+  local relPath = tostring(cfg.exportPath or "data/custom-garages-export.json")
+  if relPath == "" then relPath = "data/custom-garages-export.json" end
+
+  local payload = {
+    exportedAt = os.date("!%Y-%m-%dT%H:%M:%SZ"),
+    count = #exportList,
+    garages = exportList,
+  }
+
+  local encoded = json.encode(payload)
+  local okIndented, indented = pcall(json.encode, payload, { indent = true })
+  if okIndented and type(indented) == "string" then
+    encoded = indented
+  end
+
+  if type(encoded) ~= "string" or encoded == "" then
+    debugPrint("custom-garage-export: failed to encode JSON")
+    return false, relPath
+  end
+
+  local resource = GetCurrentResourceName()
+  local saved = SaveResourceFile(resource, relPath, encoded, #encoded)
+
+  -- Native returns a bool in docs but Lua often gets 1/0 — never compare with == true
+  if saved then
+    return true, relPath
+  end
+
+  debugPrint("custom-garage-export: SaveResourceFile failed for", relPath, "resource", resource)
+  return false, relPath
+end
+
 lib.callback.register("nex_garages:server:custom-garage-export", function(src)
   if not canManageCustomGarages(src) then
     return { ok = false, notice = Locale.commandPermissionsError }
@@ -542,7 +578,18 @@ lib.callback.register("nex_garages:server:custom-garage-export", function(src)
   end
 
   table.sort(exportList, function(a, b) return a.name < b.name end)
-  return { ok = true, garages = exportList }
+
+  local saved, relPath = writeCustomGarageExportFile(exportList)
+  if not saved then
+    return { ok = false, notice = Locale.customGarageExportFailed }
+  end
+
+  return {
+    ok = true,
+    garages = exportList,
+    path = relPath,
+    notice = localeFormat(Locale.customGarageExportSuccess, relPath),
+  }
 end)
 
 lib.callback.register("nex_garages:server:custom-garage-import", function(src, payload)

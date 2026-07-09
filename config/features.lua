@@ -16,9 +16,10 @@ Nex.Config.Features = {
     societyFund = false,
   },
 
-  -- Take-out screen fade (mirrors store animation in config/vehicles.lua)
+  -- Take-out animation when driving a vehicle out of the garage UI
   takeoutAnimation = {
     enabled = true,
+    useFade = false,    -- must be true to enable black screen fade on take-out
     fadeDuration = 500,
   },
 
@@ -53,14 +54,15 @@ Nex.Config.Features = {
     societyFund = false,
   },
 
-  -- Sell vehicle to another player from garage UI. The buyer gets a
-  -- confirmation popup and pays with cash or bank — whichever covers the price.
+  -- Sell vehicle to another player from garage UI. The buyer chooses how to pay.
   sellVehicle = {
     enabled = true,
     minPrice = 0,
     maxPrice = 5000000,
-    sellerReceives = "bank",
-    offerTimeoutSeconds = 30, -- how long the buyer has to accept the offer
+    sellerReceives = "bank",      -- "cash" | "bank" — where the seller is paid
+    buyerPayment = "choice",        -- "choice" = buyer picks cash/bank/split | "auto" = cash then bank
+    allowSplitPayment = true,     -- allow cash + bank when neither alone covers the price
+    offerTimeoutSeconds = 30,
   },
 
   -- Share keys: other players can take out your personal vehicle

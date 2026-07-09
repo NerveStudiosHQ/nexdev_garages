@@ -17,11 +17,6 @@ Nex.Config.Spawning = {
   savePropsOnStore = true,        -- persist mods/props when a vehicle is stored
   checkVehicleModel = true,       -- extra security: entity model must match the DB row
   useServerSetter = false,        -- create vehicles with CreateVehicleServerSetter
-  storeAnimation = {
-    enabled = true,
-    fadeDuration = 500,           -- screen fade ms (while the vehicle is removed)
-    progressDuration = 1200,      -- ox_lib progress circle before fade; 0 to skip
-  },
 }
 
 -- ── Retrieval fees & duplicates ───────────────────────────────────────────────
