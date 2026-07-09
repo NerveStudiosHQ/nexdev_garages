@@ -21,6 +21,8 @@ Nex.Config.Spawning = {
     enabled = true,
     fadeDuration = 500,           -- screen fade ms (while the vehicle is removed)
     progressDuration = 1200,      -- ox_lib progress circle before fade; 0 to skip
+    exitAnimationWhenDisabled = true, -- enabled = false only: play the regular get-out-of-car
+                                      -- animation and store the vehicle once the player is out
   },
 }
 

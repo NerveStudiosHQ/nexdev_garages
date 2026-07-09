@@ -25,6 +25,27 @@ local function ejectVehicleOccupants(vehicle)
   end
 end
 
+-- storeAnimation.exitAnimationWhenDisabled: occupants leave with the regular
+-- door animation; waits until the local player is fully out (door closed, with
+-- a timeout) so the vehicle never vanishes mid-exit.
+local function exitVehicleOccupantsAnimated(vehicle)
+  for seat = -1, GetVehicleMaxNumberOfPassengers(vehicle) - 1 do
+    local occupant = GetPedInVehicleSeat(vehicle, seat)
+    if occupant and occupant ~= 0 then
+      TaskLeaveVehicle(occupant, vehicle, 0)
+    end
+  end
+
+  local deadline = GetGameTimer() + 7000
+  while GetGameTimer() < deadline do
+    if not DoesEntityExist(vehicle) then return end
+    if not IsPedInVehicle(cache.ped, vehicle, true) and not GetIsTaskActive(cache.ped, 2) then
+      return
+    end
+    Wait(50)
+  end
+end
+
 ---@param vehicle integer
 ---@return boolean continue
 local function runStorePresentation(vehicle)
@@ -138,6 +159,7 @@ RegisterNetEvent("nex_garages:client:store-vehicle", function(garageId, _, _)
     local anim = Nex.Config.Spawning.storeAnimation or {}
     local fadeMs = tonumber(anim.fadeDuration) or 500
     local useAnimation = anim.enabled ~= false
+    local useExitAnimation = not useAnimation and anim.exitAnimationWhenDisabled ~= false
 
     TriggerEvent("nex_garages:client:InsertVehicle:config", vehicle, row, origin)
 
@@ -171,8 +193,13 @@ RegisterNetEvent("nex_garages:client:store-vehicle", function(garageId, _, _)
       Nex.Mileage.Stop()
     end
 
-    ejectVehicleOccupants(vehicle)
-    Wait(useAnimation and 100 or 250)
+    if useExitAnimation then
+      exitVehicleOccupantsAnimated(vehicle)
+      Wait(100)
+    else
+      ejectVehicleOccupants(vehicle)
+      Wait(useAnimation and 100 or 250)
+    end
 
     Nex.Bridge.Client.VehicleRemoveKeys(plate, vehicle, origin)
     DeleteVehicleEntity(vehicle)
