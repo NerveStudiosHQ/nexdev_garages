@@ -11,6 +11,32 @@ project adheres to [Semantic Versioning](https://semver.org/).
 > (`curatedNotes()`), and posts them to Discord. With no matching section it falls
 > back to auto-generated notes parsed from commit messages.
 
+## v1.0.1
+
+### Added
+- Cinematic garage browser (beta) — browse stored vehicles in-world with camera
+  transitions, an actions drawer, screen effects and an accent-edged wipe
+- Vehicle selling upgrades: buyer-consent purchase offers, nearby-player gating,
+  and paying with bank or cash
+- ox_target / radial menu interaction support and configurable TextUI prompts
+- Follow tracked vehicles live with a moving blip
+- Config-driven UI accent color
+- Discord webhook URLs can now be set via server.cfg convars
+- Storing a vehicle now plays the walk-out animation before the vehicle is
+  parked (screen fade is opt-in via `config/store-animation.lua`), including
+  when the store presentation is disabled
+- Vehicle mods are now read in full for garage previews and persistence
+
+### Changed
+- Config split into per-domain files: `features.lua`, `park-vehicle.lua`,
+  `store-animation.lua`, `vehicle-mods.lua` and `custom-garages.lua`
+- Reorganized the impound information section in the UI
+- UI polish: dropdown placeholders, Cancel buttons and contained car thumbnails
+
+### Fixed
+- Shared vehicles can be parked again
+- Quieter SQL setup on resource start
+
 ## v1.0.0
 
 Initial release.
