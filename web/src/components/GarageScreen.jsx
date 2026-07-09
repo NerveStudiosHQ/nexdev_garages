@@ -515,13 +515,11 @@ function VehicleRow({
                 </DetailRow>
               )}
 
-              {features?.vehicleMods && features?.showEngineMod && v.engineModLabel && (
-                <DetailRow label={t("vehicleEngineUpgrade")}>{v.engineModLabel}</DetailRow>
-              )}
-
-              {features?.vehicleMods && features?.showTurbo && v.turboLabel && (
-                <DetailRow label={t("vehicleTurbo")}>{v.turboLabel}</DetailRow>
-              )}
+              {features?.vehicleMods && (v.performanceMods || []).map((mod) => (
+                <DetailRow key={mod.id} label={mod.label}>
+                  {mod.value}
+                </DetailRow>
+              ))}
 
               {vehicleType === "car" && v.speedClass && (
                 <DetailRow label={t("vehicleClass")}>{v.speedClassLabel || v.speedClass}</DetailRow>

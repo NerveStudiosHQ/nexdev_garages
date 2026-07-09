@@ -104,28 +104,12 @@ function MapVehiclesForUi(rows)
       end
     end
 
-    local engineMod = nil
-    local engineModLabel = nil
-    local turbo = nil
-    local turboLabel = nil
+    local performanceMods = {}
     local modsCfg = Nex.Config.VehicleMods or {}
     if modsCfg.enabled ~= false then
       local props = Nex.DecodeRowVehicleProps(row)
       if props then
-        if modsCfg.showEngine ~= false then
-          local level = Nex.ParseVehicleEngineMod(props)
-          if level ~= nil then
-            engineMod = level
-            engineModLabel = Nex.FormatEngineModLabel(level)
-          end
-        end
-        if modsCfg.showTurbo ~= false then
-          local hasTurbo = Nex.ParseVehicleTurbo(props)
-          if hasTurbo ~= nil then
-            turbo = hasTurbo
-            turboLabel = hasTurbo and Locale.vehicleTurboInstalled or Locale.vehicleTurboNone
-          end
-        end
+        performanceMods = Nex.BuildVehiclePerformanceMods(props, modsCfg)
       end
     end
 
@@ -159,10 +143,7 @@ function MapVehiclesForUi(rows)
       image = imageUrl,
       speedClass = speedClass,
       speedClassLabel = speedClassLabel,
-      engineMod = engineMod,
-      engineModLabel = engineModLabel,
-      turbo = turbo,
-      turboLabel = turboLabel,
+      performanceMods = performanceMods,
     }
   end
 
@@ -199,8 +180,6 @@ local function buildFeaturesUiPayload()
     track = cfg.trackBlip and cfg.trackBlip.enabled ~= false,
     mileage = cfg.mileage and cfg.mileage.enabled ~= false,
     vehicleMods = modsCfg.enabled ~= false,
-    showEngineMod = modsCfg.showEngine ~= false,
-    showTurbo = modsCfg.showTurbo ~= false,
   }
 end
 

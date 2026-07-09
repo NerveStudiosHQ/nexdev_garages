@@ -1,9 +1,18 @@
 --[[
   NEX Garages — show stored performance mods in the garage UI
+  Values are read from saved vehicle props (mods column / ESX vehicle column).
 ]]
 
 Nex.Config.VehicleMods = {
   enabled = true,
-  showEngine = true, -- EMS / engine upgrade level from saved vehicle props
-  showTurbo = true,  -- turbo toggle from saved vehicle props
+
+  -- Toggle each mod row in the garage UI
+  mods = {
+    engine = true,
+    brakes = true,
+    transmission = true,
+    suspension = true,
+    armor = true,
+    turbo = true,
+  },
 }

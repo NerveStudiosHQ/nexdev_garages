@@ -73,17 +73,25 @@ function Nex.DecodeRowVehicleProps(row)
 end
 
 ---@param props table|nil
+---@param propName string
+---@param modIndex integer
 ---@return integer|nil level -1 = stock
-function Nex.ParseVehicleEngineMod(props)
+function Nex.ParseVehicleModLevel(props, propName, modIndex)
   if not props or type(props) ~= "table" then return nil end
 
-  local level = props.modEngine
+  local level = props[propName]
   if level == nil and type(props.mods) == "table" then
-    level = props.mods[11] or props.mods["11"]
+    level = props.mods[modIndex] or props.mods[tostring(modIndex)]
   end
 
   if level == nil then return -1 end
   return tonumber(level) or -1
+end
+
+---@param props table|nil
+---@return integer|nil level -1 = stock
+function Nex.ParseVehicleEngineMod(props)
+  return Nex.ParseVehicleModLevel(props, "modEngine", 11)
 end
 
 ---@param props table|nil
@@ -100,9 +108,77 @@ end
 
 ---@param level integer
 ---@return string
-function Nex.FormatEngineModLabel(level)
+function Nex.FormatPerformanceModLabel(level)
   if level < 0 then return Locale.vehicleModStock or "Stock" end
-  return localeFormat(Locale.vehicleEngineModLevel or "Level %{value}", level + 1)
+  return localeFormat(Locale.vehicleModLevel or "Level %{value}", level + 1)
+end
+
+---@param level integer
+---@return string
+function Nex.FormatEngineModLabel(level)
+  return Nex.FormatPerformanceModLabel(level)
+end
+
+Nex.VehicleModDefinitions = {
+  { id = "engine", prop = "modEngine", index = 11, localeKey = "vehicleEngineUpgrade", kind = "level" },
+  { id = "brakes", prop = "modBrakes", index = 12, localeKey = "vehicleBrakesUpgrade", kind = "level" },
+  { id = "transmission", prop = "modTransmission", index = 13, localeKey = "vehicleTransmissionUpgrade", kind = "level" },
+  { id = "suspension", prop = "modSuspension", index = 15, localeKey = "vehicleSuspensionUpgrade", kind = "level" },
+  { id = "armor", prop = "modArmor", index = 16, localeKey = "vehicleArmorUpgrade", kind = "level" },
+  { id = "turbo", localeKey = "vehicleTurbo", kind = "toggle" },
+}
+
+---@param cfg table|nil
+---@param modId string
+---@return boolean
+local function isVehicleModEnabled(cfg, modId)
+  cfg = cfg or {}
+  if cfg.enabled == false then return false end
+
+  local mods = cfg.mods
+  if type(mods) == "table" and mods[modId] ~= nil then
+    return mods[modId] ~= false
+  end
+
+  -- Legacy keys from the first vehicle-mods release
+  if modId == "engine" and cfg.showEngine ~= nil then return cfg.showEngine ~= false end
+  if modId == "turbo" and cfg.showTurbo ~= nil then return cfg.showTurbo ~= false end
+
+  return true
+end
+
+---@param props table|nil
+---@param cfg table|nil
+---@return table[] performanceMods { id, label, value }
+function Nex.BuildVehiclePerformanceMods(props, cfg)
+  if not props or cfg and cfg.enabled == false then return {} end
+
+  local out = {}
+  for _, def in ipairs(Nex.VehicleModDefinitions) do
+    if isVehicleModEnabled(cfg, def.id) then
+      if def.kind == "level" then
+        local level = Nex.ParseVehicleModLevel(props, def.prop, def.index)
+        if level ~= nil then
+          out[#out + 1] = {
+            id = def.id,
+            label = Locale[def.localeKey] or def.id,
+            value = Nex.FormatPerformanceModLabel(level),
+          }
+        end
+      elseif def.kind == "toggle" then
+        local installed = Nex.ParseVehicleTurbo(props)
+        if installed ~= nil then
+          out[#out + 1] = {
+            id = def.id,
+            label = Locale[def.localeKey] or def.id,
+            value = installed and (Locale.vehicleTurboInstalled or "Installed") or (Locale.vehicleTurboNone or "None"),
+          }
+        end
+      end
+    end
+  end
+
+  return out
 end
 
 --

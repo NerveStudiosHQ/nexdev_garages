@@ -263,20 +263,14 @@ export default function CinematicOverlay({ data, actions }) {
           </div>
         )}
 
-        {features?.vehicleMods && (vehicle.engineModLabel || vehicle.turboLabel) && (
+        {features?.vehicleMods && (vehicle.performanceMods || []).length > 0 && (
           <div className="flex flex-col gap-2.5 px-5 py-3.5 border-t border-white/[0.08]">
-            {features?.showEngineMod && vehicle.engineModLabel && (
-              <div className="flex items-center justify-between gap-3 text-[12.5px]">
-                <span className="text-white/45">{t("vehicleEngineUpgrade")}</span>
-                <span className="font-medium text-white/75">{vehicle.engineModLabel}</span>
+            {(vehicle.performanceMods || []).map((mod) => (
+              <div key={mod.id} className="flex items-center justify-between gap-3 text-[12.5px]">
+                <span className="text-white/45">{mod.label}</span>
+                <span className="font-medium text-white/75">{mod.value}</span>
               </div>
-            )}
-            {features?.showTurbo && vehicle.turboLabel && (
-              <div className="flex items-center justify-between gap-3 text-[12.5px]">
-                <span className="text-white/45">{t("vehicleTurbo")}</span>
-                <span className="font-medium text-white/75">{vehicle.turboLabel}</span>
-              </div>
-            )}
+            ))}
           </div>
         )}
       </motion.div>
