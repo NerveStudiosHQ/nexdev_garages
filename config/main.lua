@@ -71,6 +71,12 @@ Nex.Config = {
       nearOffset = 2.5,     -- focus starts this many metres in front of the vehicle
       farOffset = 7.0,      -- focus ends this many metres behind it; further = blur
     },
+    showroom = {            -- darken the world, keep the car lit like a studio
+      enabled = true,
+      darkness = 0.7,       -- 0.0 - 1.0 how hard the environment is dimmed
+      lights = true,        -- overhead fill + front/rear spotlights on the vehicle
+      lightColor = { r = 255, g = 255, b = 255 },
+    },
     wipeTransition = true,  -- accent-edged wipe panel sweeping across on enter & exit
     seatPlayer = true,      -- sit the player in the previewed vehicle's driver seat
     hideHud = true,         -- hide minimap, GTA HUD, and detected framework HUDs while browsing

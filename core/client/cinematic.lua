@@ -76,6 +76,62 @@ local function startDofLoop()
   end)
 end
 
+--
+-- Showroom lighting: dim the whole world, keep the car lit
+--
+
+local SHOWROOM_TIMECYCLE = "glasses_black" -- flat dark tint, no blur — scales with strength
+
+-- The tint darkens the final image evenly (car included), so a light rig
+-- pushes the preview back up to full brightness: an overhead fill plus a
+-- front and rear spot aimed at the body. Script lights re-render every
+-- frame; positions follow the preview entity so switching vehicles just works.
+local function startShowroom()
+  local cfg = cinematicConfig().showroom
+  if not cfg or cfg.enabled == false then return end
+
+  local darkness = tonumber(cfg.darkness) or 0.7
+  if darkness > 0 then
+    SetTimecycleModifier(SHOWROOM_TIMECYCLE)
+    SetTimecycleModifierStrength(darkness)
+  end
+
+  if cfg.lights == false then return end
+  local color = cfg.lightColor or {}
+  local r, g, b = color.r or 255, color.g or 255, color.b or 255
+
+  CreateThread(function()
+    while active do
+      local veh = previewVehicle
+      if veh and DoesEntityExist(veh) then
+        local target = GetEntityCoords(veh)
+
+        -- Soft overhead fill so the roof and windows never go black
+        DrawLightWithRange(target.x, target.y, target.z + 3.0, r, g, b, 9.0, 1.6)
+
+        -- Front / rear spots angled down from high, aimed at the body
+        for _, offset in ipairs({ vector3(0.0, 6.0, 3.2), vector3(0.0, -6.0, 3.2) }) do
+          local pos = GetOffsetFromEntityInWorldCoords(veh, offset.x, offset.y, offset.z)
+          local dir = target - pos
+          local len = #dir
+          if len > 0.01 then
+            dir = dir / len
+            DrawSpotLight(pos.x, pos.y, pos.z, dir.x, dir.y, dir.z, r, g, b, 20.0, 1.4, 0.0, 15.0, 28.0)
+          end
+        end
+      end
+
+      Wait(0)
+    end
+  end)
+end
+
+local function stopShowroom()
+  local cfg = cinematicConfig().showroom
+  if not cfg or cfg.enabled == false then return end
+  ClearTimecycleModifier()
+end
+
 local function stopHudHide()
   if cinematicConfig().hideHud == false then return end
 
@@ -377,6 +433,7 @@ local function closeCinematic(alreadyCovered)
   originalPos = nil
 
   stopScreenEffects()
+  stopShowroom()
   stopHudHide()
   sendOverlay("nex:cinematicClose")
 
@@ -745,6 +802,7 @@ function OpenCinematicGarage(garageId, garage, rows, ctx)
   startScreenEffects()
   startHudHide()
   startDofLoop()
+  startShowroom()
 
   if not showIndex(1, 1, 0) then
     closeCinematic()
