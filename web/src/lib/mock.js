@@ -222,6 +222,22 @@ export const mockTransferOptions = {
   ],
 }
 
+export const mockShareOptions = {
+  players: [
+    { id: 2, identifier: "license:aa11", name: "Jane Smith", shared: false },
+    { id: 5, identifier: "license:bb22", name: "Mike Ross", shared: false },
+    { id: 9, identifier: "license:cc33", name: "Ray Calloway", shared: false },
+  ],
+  shared: ["license:dd44", "license:ee55"],
+  sharedPlayers: [
+    { identifier: "license:dd44", name: "Mia Fuentes", online: true, nearby: true },
+    { identifier: "license:ee55", name: "Dex Ortega", online: false, nearby: false },
+  ],
+  canAdd: true,
+  impounded: false,
+  maxShares: 5,
+}
+
 export const mockSpawner = {
   garageId: "Police",
   garageLabel: "Police",

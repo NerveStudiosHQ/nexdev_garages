@@ -17,7 +17,7 @@ import {
   TextInput,
 } from "./ui"
 import { Icon } from "./icons"
-import { mockTransferOptions } from "../lib/mock"
+import { mockTransferOptions, mockShareOptions } from "../lib/mock"
 
 const PER_PAGE = 50
 const STATE_FILTERS = ["all", "here", "out", "elsewhere"]
@@ -800,6 +800,39 @@ export function TransferModal({ vehicle, garageId, onClose, onDone, t, fmt, tran
   )
 }
 
+/** Avatar circle with initials and an online/offline presence dot. */
+function ShareAvatar({ name, online }) {
+  return (
+    <div className="relative flex-shrink-0">
+      <div className="w-9 h-9 rounded-full bg-white/[0.06] border border-white/[0.10] flex items-center justify-center text-[11px] font-bold text-white/60">
+        {initials(name)}
+      </div>
+      {online != null && (
+        <span
+          className={`absolute -bottom-px -right-px w-[10px] h-[10px] rounded-full border-2 border-modal ${
+            online ? "bg-emerald-400" : "bg-white/25"
+          }`}
+        />
+      )}
+    </div>
+  )
+}
+
+/** Bordered list section with a header row and count badge. */
+function ShareSection({ title, count, children }) {
+  return (
+    <div className="border border-white/[0.08] rounded-[12px] overflow-hidden">
+      <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-white/[0.03] border-b border-white/[0.06]">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-white/50">{title}</span>
+        <span className="inline-flex items-center justify-center min-w-[22px] h-[18px] px-1.5 rounded-[6px] bg-white/[0.07] font-mono text-[10.5px] font-semibold text-white/60">
+          {count}
+        </span>
+      </div>
+      <div className="divide-y divide-white/[0.05] max-h-[230px] overflow-y-auto">{children}</div>
+    </div>
+  )
+}
+
 export function ShareModal({ vehicle, onClose, onDone, t }) {
   const [options, setOptions] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -809,11 +842,7 @@ export function ShareModal({ vehicle, onClose, onDone, t }) {
       setOptions(null)
       return
     }
-    fetchNui(
-      "nex:getShareOptions",
-      { plate: vehicle.plate },
-      { players: [], shared: [], sharedPlayers: [], canAdd: true, impounded: false }
-    ).then(setOptions)
+    fetchNui("nex:getShareOptions", { plate: vehicle.plate }, mockShareOptions).then(setOptions)
   }, [vehicle])
 
   React.useEffect(() => {
@@ -850,6 +879,8 @@ export function ShareModal({ vehicle, onClose, onDone, t }) {
   const sharedPlayers = options?.sharedPlayers || []
   const shared = new Set(options?.shared || [])
   const canAdd = options?.canAdd !== false
+  const maxShares = Math.max(0, Number(options?.maxShares) || 0)
+  const slotsFull = maxShares > 0 && sharedPlayers.length >= maxShares
   // Nearby players who are not already shared (shared people appear in the section above)
   const nearbyToAdd = canAdd
     ? players.filter((p) => p.identifier && !shared.has(p.identifier))
@@ -860,6 +891,7 @@ export function ShareModal({ vehicle, onClose, onDone, t }) {
       open={!!vehicle}
       onClose={onClose}
       title={t("shareVehicle")}
+      width={440}
       footer={
         <OutlineButton muted onClick={onClose}>
           {t("cancel")}
@@ -867,8 +899,36 @@ export function ShareModal({ vehicle, onClose, onDone, t }) {
       }
     >
       {vehicle && (
-        <div className="flex flex-col gap-3">
-          <div className="text-[12.5px] text-white/55">{vehicle.plate}</div>
+        <div className="flex flex-col gap-4">
+          {/* Vehicle identity */}
+          <div className="flex items-center justify-between gap-3 px-4 py-3 bg-white/[0.03] border border-white/[0.08] rounded-[12px]">
+            <span className="text-[13.5px] font-semibold truncate min-w-0">{vehicle.name}</span>
+            <span className="inline-flex items-center h-[21px] px-[7px] font-mono text-[11px] font-semibold text-black bg-white rounded-[6px] whitespace-nowrap flex-shrink-0">
+              {vehicle.plate}
+            </span>
+          </div>
+
+          {/* Access slots meter */}
+          {maxShares > 0 && (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-white/45">
+                <span>{t("shareAccessSlots")}</span>
+                <span className={`font-mono tabular-nums ${slotsFull ? "text-white/80" : ""}`}>
+                  {sharedPlayers.length} / {maxShares}
+                </span>
+              </div>
+              <div className="flex gap-1">
+                {Array.from({ length: maxShares }, (_, i) => (
+                  <div
+                    key={i}
+                    className={`h-[5px] flex-1 rounded-full ${
+                      i < sharedPlayers.length ? "bg-accent" : "bg-white/[0.10]"
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
 
           {options?.impounded && (
             <div className="text-[12px] font-medium text-amber-200/90 border border-amber-400/25 bg-amber-500/10 rounded-md px-3 py-2">
@@ -876,26 +936,23 @@ export function ShareModal({ vehicle, onClose, onDone, t }) {
             </div>
           )}
 
-          <div className="flex flex-col gap-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-white/45">
-              {t("currentlyShared")}
-            </span>
+          <ShareSection title={t("currentlyShared")} count={sharedPlayers.length}>
             {sharedPlayers.length === 0 ? (
-              <div className="text-[12.5px] text-white/45 py-1">{t("noSharedPlayers")}</div>
+              <div className="text-[12.5px] text-white/40 text-center px-4 py-5">{t("noSharedPlayers")}</div>
             ) : (
               sharedPlayers.map((p) => (
-                <div
-                  key={p.identifier}
-                  className="flex items-center justify-between gap-3 py-2 border-b border-white/5 last:border-b-0"
-                >
-                  <span className="text-[13px] truncate min-w-0">
-                    {p.name || p.identifier}
-                    {!p.online && (
-                      <span className="ml-2 text-[11px] text-white/35">{t("offline") || "offline"}</span>
-                    )}
-                  </span>
+                <div key={p.identifier} className="flex items-center gap-3 px-4 py-2.5">
+                  <ShareAvatar name={p.name || p.identifier} online={p.online} />
+                  <div className="flex flex-col gap-0.5 flex-1 min-w-0">
+                    <span className="text-[13px] font-medium truncate">{p.name || p.identifier}</span>
+                    <span className="text-[11px] text-white/40">
+                      {p.online ? t("online") : t("offline")}
+                      {p.online && p.nearby && <span className="text-white/30"> · {t("shareNearby")}</span>}
+                    </span>
+                  </div>
                   <OutlineButton
                     small
+                    muted
                     onClick={() => toggleShare(p.identifier, false)}
                     className={busy ? "opacity-40 pointer-events-none" : ""}
                   >
@@ -904,34 +961,35 @@ export function ShareModal({ vehicle, onClose, onDone, t }) {
                 </div>
               ))
             )}
-          </div>
+          </ShareSection>
 
           {canAdd && (
-            <div className="flex flex-col gap-1 pt-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-white/45">
-                {t("shareNearbyPlayers")}
-              </span>
+            <ShareSection title={t("shareNearbyPlayers")} count={nearbyToAdd.length}>
               {nearbyToAdd.length === 0 ? (
-                <div className="text-[12.5px] text-white/45 py-1">{t("noPlayersOnline")}</div>
+                <div className="text-[12.5px] text-white/40 text-center px-4 py-5">{t("noPlayersOnline")}</div>
               ) : (
                 nearbyToAdd.map((p) => (
-                  <div
-                    key={p.id || p.identifier}
-                    className="flex items-center justify-between gap-3 py-2 border-b border-white/5 last:border-b-0"
-                  >
-                    <span className="text-[13px]">{p.name || `ID ${p.id}`}</span>
+                  <div key={p.id || p.identifier} className="flex items-center gap-3 px-4 py-2.5">
+                    <ShareAvatar name={p.name || `ID ${p.id}`} />
+                    <div className="flex flex-col gap-0.5 flex-1 min-w-0">
+                      <span className="text-[13px] font-medium truncate">{p.name || `ID ${p.id}`}</span>
+                      <span className="font-mono text-[11px] text-white/40">ID {p.id}</span>
+                    </div>
                     <OutlineButton
                       small
                       onClick={() => toggleShare(p.identifier, true)}
-                      className={busy ? "opacity-40 pointer-events-none" : ""}
+                      className={busy || slotsFull ? "opacity-40 pointer-events-none" : ""}
                     >
+                      <Icon name="plus" className="w-3.5 h-3.5" />
                       {t("addShare")}
                     </OutlineButton>
                   </div>
                 ))
               )}
-            </div>
+            </ShareSection>
           )}
+
+          <div className="text-[12px] text-white/45 leading-relaxed">{t("shareAccessHint")}</div>
         </div>
       )}
     </Modal>

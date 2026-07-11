@@ -978,10 +978,8 @@ lib.callback.register("nex_garages:server:get-share-options", function(src, plat
   end
 
   local impounded = row.impound == 1
-  local canAdd = not impounded
-    and Nex.Config.Features
-    and Nex.Config.Features.sharedAccess
-    and Nex.Config.Features.sharedAccess.enabled ~= false
+  local shareCfg = Nex.Config.Features and Nex.Config.Features.sharedAccess or {}
+  local canAdd = not impounded and shareCfg.enabled ~= false
 
   return {
     players = players,
@@ -989,6 +987,7 @@ lib.callback.register("nex_garages:server:get-share-options", function(src, plat
     sharedPlayers = sharedPlayers,
     canAdd = canAdd,
     impounded = impounded,
+    maxShares = tonumber(shareCfg.maxShares) or 5,
   }
 end)
 
