@@ -5,6 +5,11 @@
 local placementVehicle = nil
 local placementActive = false
 
+local RAYCAST_MAX          = 60.0  -- metres along the camera forward vector
+local FAST_ROTATE_PER_TICK = 1.5   -- degrees while Q/E held
+local FINE_ROTATE_STEP     = 5.0   -- degrees per LEFT / RIGHT tap
+local HEIGHT_NUDGE         = 0.02  -- metres per UP / DOWN tick
+
 local function previewModelForType(vehicleType)
   local cfg = Nex.Config.CustomGarages.placementVehicles or {}
   if vehicleType == "air" then return cfg.air or "frogger" end
@@ -17,15 +22,42 @@ local function cleanupSpawnPlacement()
   lib.hideTextUI()
 
   if placementVehicle and DoesEntityExist(placementVehicle) then
-    if cache.vehicle == placementVehicle then
-      TaskLeaveVehicle(cache.ped, placementVehicle, 16)
-      Wait(500)
-    end
     SetEntityAsMissionEntity(placementVehicle, true, true)
     DeleteVehicle(placementVehicle)
   end
 
   placementVehicle = nil
+end
+
+-- Casts a ray from the gameplay camera along its forward vector. Flag 1 hits
+-- the world map only, so the ghost vehicle can't intercept its own placement
+-- raycast. Falls back to the ground projection at maxDist when the ray misses
+-- the map entirely (e.g. aiming at the sky).
+local function raycastFromCamera(maxDist)
+  local cam = GetGameplayCamCoord()
+  local rot = GetGameplayCamRot(2)
+
+  local rotZ = math.rad(rot.z)
+  local rotX = math.rad(rot.x)
+  local cosX = math.cos(rotX)
+
+  local dx = -math.sin(rotZ) * cosX
+  local dy =  math.cos(rotZ) * cosX
+  local dz =  math.sin(rotX)
+
+  local endX = cam.x + dx * maxDist
+  local endY = cam.y + dy * maxDist
+  local endZ = cam.z + dz * maxDist
+
+  local handle = StartShapeTestRay(cam.x, cam.y, cam.z, endX, endY, endZ, 1, 0, 0)
+  local _, hit, hitCoords = GetShapeTestResult(handle)
+
+  if hit == 1 then
+    return hitCoords, rot.z, true
+  end
+
+  local _, gz = GetGroundZFor_3dCoord(endX, endY, endZ + 5.0, false)
+  return vector3(endX, endY, gz ~= 0.0 and gz or endZ), rot.z, false
 end
 
 ---@param vehicleType string
@@ -51,19 +83,18 @@ function PlaceCustomGarageSpawn(vehicleType, existingSpawn)
     return nil
   end
 
-  local x, y, z, heading
-  if existingSpawn and existingSpawn.x then
-    x, y, z, heading = existingSpawn.x, existingSpawn.y, existingSpawn.z, existingSpawn.h or 0.0
+  -- Seed the position from the camera raycast so the hologram appears where the
+  -- admin is looking. Keep an existing spawn's heading as the starting angle
+  -- when editing, otherwise face the front of the car toward the camera.
+  local seedPos, seedYaw = raycastFromCamera(RAYCAST_MAX)
+  local heading
+  if existingSpawn and existingSpawn.h then
+    heading = existingSpawn.h % 360
   else
-    local pedCoords = GetEntityCoords(cache.ped)
-    heading = GetEntityHeading(cache.ped)
-    local rad = math.rad(heading)
-    x = pedCoords.x - math.sin(rad) * 5.0
-    y = pedCoords.y + math.cos(rad) * 5.0
-    z = pedCoords.z
+    heading = (seedYaw + 180.0) % 360
   end
 
-  placementVehicle = CreateVehicle(hash, x, y, z, heading, false, false)
+  placementVehicle = CreateVehicle(hash, seedPos.x, seedPos.y, seedPos.z, heading, false, false)
   SetModelAsNoLongerNeeded(hash)
 
   if not placementVehicle or placementVehicle == 0 or not DoesEntityExist(placementVehicle) then
@@ -71,18 +102,25 @@ function PlaceCustomGarageSpawn(vehicleType, existingSpawn)
     return nil
   end
 
+  -- Holographic ghost: no collision, frozen, semi-transparent. The player is
+  -- never put inside it - they stay on foot and aim the camera to position it.
   SetEntityAsMissionEntity(placementVehicle, true, true)
-  SetVehicleOnGroundProperly(placementVehicle)
-  SetEntityAlpha(placementVehicle, 220, false)
-  SetVehicleEngineOn(placementVehicle, true, true, false)
-  SetVehicleUndriveable(placementVehicle, false)
+  SetEntityCollision(placementVehicle, false, false)
+  SetEntityInvincible(placementVehicle, true)
+  FreezeEntityPosition(placementVehicle, true)
+  SetEntityAlpha(placementVehicle, 130, false)
+  SetVehicleDoorsLocked(placementVehicle, 2)
+  SetVehicleDoorsLockedForAllPlayers(placementVehicle, true)
+  SetVehicleEngineOn(placementVehicle, false, true, true)
+  SetVehicleUndriveable(placementVehicle, true)
+  SetVehicleDirtLevel(placementVehicle, 0.0)
   SetVehicleNumberPlateText(placementVehicle, "NEX DEV")
-  TaskWarpPedIntoVehicle(cache.ped, placementVehicle, -1)
 
-  lib.showTextUI(Locale.spawnPlacementHint or "[E] Confirm  |  [← →] Rotate  |  [BACKSPACE] Cancel", {
+  lib.showTextUI(Locale.spawnPlacementHint or "[ENTER] Confirm  |  [Q E] Rotate  |  [← →] Fine  |  [↑ ↓] Height  |  [BACKSPACE] Cancel", {
     position = "left-center"
   })
 
+  local heightOffset = 0.0
   local result = nil
 
   while placementActive do
@@ -93,25 +131,37 @@ function PlaceCustomGarageSpawn(vehicleType, existingSpawn)
       break
     end
 
-    if IsControlPressed(0, 174) then
-      SetEntityHeading(placementVehicle, GetEntityHeading(placementVehicle) + 0.8)
-    elseif IsControlPressed(0, 175) then
-      SetEntityHeading(placementVehicle, GetEntityHeading(placementVehicle) - 0.8)
-    end
+    -- Anchor the ghost to wherever the camera is pointing every tick.
+    local pos = raycastFromCamera(RAYCAST_MAX)
+    SetEntityCoords(placementVehicle, pos.x, pos.y, pos.z + heightOffset, false, false, false, false)
+    SetEntityHeading(placementVehicle, heading)
 
-    if IsControlJustPressed(0, 38) then
+    if IsControlPressed(0, 44) then heading = (heading - FAST_ROTATE_PER_TICK) % 360 end
+    if IsControlPressed(0, 38) then heading = (heading + FAST_ROTATE_PER_TICK) % 360 end
+    if IsControlJustReleased(0, 174) then heading = (heading - FINE_ROTATE_STEP) % 360 end
+    if IsControlJustReleased(0, 175) then heading = (heading + FINE_ROTATE_STEP) % 360 end
+    if IsControlPressed(0, 172) then heightOffset = heightOffset + HEIGHT_NUDGE end
+    if IsControlPressed(0, 173) then heightOffset = heightOffset - HEIGHT_NUDGE end
+
+    if IsControlJustReleased(0, 191) or IsControlJustReleased(0, 18) then
       local coords = GetEntityCoords(placementVehicle)
       result = {
         x = round(coords.x, 2),
         y = round(coords.y, 2),
         z = round(coords.z, 2),
-        h = round(GetEntityHeading(placementVehicle), 1)
+        h = round(heading, 1)
       }
       break
-    elseif IsControlJustPressed(0, 177) or IsControlJustPressed(0, 322) then
+    elseif IsControlJustReleased(0, 177) or IsControlJustReleased(0, 73) then
       result = false
       break
     end
+
+    -- Suppress attack / aim so lining up the shot never fires or swings.
+    DisableControlAction(0, 24, true)   -- LMB (attack)
+    DisableControlAction(0, 25, true)   -- RMB (aim)
+    DisableControlAction(0, 257, true)  -- attack2
+    DisableControlAction(0, 263, true)  -- melee attack
   end
 
   cleanupSpawnPlacement()

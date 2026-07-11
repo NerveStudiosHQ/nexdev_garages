@@ -177,7 +177,7 @@
   "noRestrictions": "No restrictions added",
   "cgAlertText": "Stand where players should open the garage menu, then place a preview vehicle for the spawn point.",
   "placeSpawnVehicle": "Place preview vehicle",
-  "spawnPlacementHint": "[E] Confirm  |  [← →] Rotate  |  [BACKSPACE] Cancel",
+  "spawnPlacementHint": "[ENTER] Confirm  |  [Q E] Rotate  |  [← →] Fine  |  [↑ ↓] Height  |  [BACKSPACE] Cancel",
   "spawnPlacementFailed": "Could not load preview vehicle",
   "customGarageRestrictionRequired": "Job and gang garages need at least one restriction",
   "garageSourceConfig": "Config",

@@ -171,7 +171,7 @@
   "noRestrictions": "No hay restricciones anadidas",
   "cgAlertText": "Colocate donde los jugadores deben abrir el menu del garaje, luego coloca un vehiculo de vista previa para el punto de aparicion.",
   "placeSpawnVehicle": "Colocar vehiculo de vista previa",
-  "spawnPlacementHint": "[E] Confirmar  |  [← →] Girar  |  [BACKSPACE] Cancelar",
+  "spawnPlacementHint": "[ENTER] Confirmar  |  [Q E] Girar  |  [← →] Ajuste  |  [↑ ↓] Altura  |  [BACKSPACE] Cancelar",
   "spawnPlacementFailed": "No se pudo cargar el vehiculo de vista previa",
   "customGarageRestrictionRequired": "Los garajes de trabajo y banda necesitan al menos una restriccion",
   "garageSourceConfig": "Config",
