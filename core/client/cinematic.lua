@@ -28,7 +28,7 @@ local originalPos = nil -- ped position before being seated in the preview
 local originalHeading = 0.0
 
 local SCREEN_FX = "MinigameTransitionIn" -- entry pulse (bright flash)
-local VIGNETTE_TIMECYCLE = "MP_job_load" -- held vignette for the whole cinematic
+local SCREEN_FX_PULSE_MS = 900 -- cut the pulse after the flash — left running it holds a fullscreen blur
 local WIPE_COVER_MS = 550 -- when the intro slice wipe fully covers the screen (matches the overlay timing)
 local enterBlendOverride = nil -- 0 = hard-cut the camera behind the wipe cover
 
@@ -43,20 +43,22 @@ local function cinematicConfig()
   return Nex.Config.CinematicGarage or {}
 end
 
--- Bright pulse on entry, then a timecycle vignette that HOLDS for the whole
--- cinematic (animpostfx effects fade out on their own even when looped);
--- a second pulse flashes the transition back out
+-- Bright pulse on entry, a second pulse flashes the transition back out.
+-- MinigameTransitionIn is a stateful In/Out effect: it keeps the whole screen
+-- BLURRED until stopped, so it is cut right after the flash. The held vignette
+-- is drawn by the overlay as a crisp gradient — no game-side blur or timecycle,
+-- the previewed vehicle stays sharp.
 local function startScreenEffects()
   if cinematicConfig().screenEffects == false then return end
-  AnimpostfxPlay(SCREEN_FX, 0, true)
-  SetTimecycleModifier(VIGNETTE_TIMECYCLE)
-  SetTimecycleModifierStrength(tonumber(cinematicConfig().vignetteStrength) or 1.0)
+  AnimpostfxPlay(SCREEN_FX, 0, false)
+  SetTimeout(SCREEN_FX_PULSE_MS, function()
+    AnimpostfxStop(SCREEN_FX)
+  end)
 end
 
 local function stopScreenEffects()
   if cinematicConfig().screenEffects == false then return end
   AnimpostfxStop(SCREEN_FX)
-  ClearTimecycleModifier()
   AnimpostfxPlay("MinigameTransitionOut", 0, false)
 end
 
