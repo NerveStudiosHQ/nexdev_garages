@@ -11,6 +11,36 @@ project adheres to [Semantic Versioning](https://semver.org/).
 > (`curatedNotes()`), and posts them to Discord. With no matching section it falls
 > back to auto-generated notes parsed from commit messages.
 
+## v1.0.3
+
+### Added
+- Cinematic depth of field — the previewed vehicle stays in focus while the
+  scene behind it falls out of focus (`CinematicGarage.dof`)
+- Showroom lighting — the world dims while an overhead fill and front/rear
+  spotlights keep the previewed vehicle lit (`CinematicGarage.showroom`)
+- Private cinematic browsing — each player previews vehicles in their own
+  routing bucket so other players (and their freshly spawned cars) never
+  appear in the shot; the previous bucket is always restored on exit
+  (`CinematicGarage.privateBucket`)
+- Share access modal rebuilt in layers: access-slot meter, player avatars with
+  online / nearby presence, and clearer nearby-player rows
+
+### Changed
+- Cinematic overlay redesigned as full-screen typography: display-size vehicle
+  name with plate and status flags, big stat readouts, and a padded position
+  counter — the boxed HUD card is gone
+- Cinematic actions are now an accent-styled button bar across the top of the
+  screen (LEFT/RIGHT to navigate) with the control key hints relocated under
+  the counter
+- Admin garage screens label the footer count ("12 Garages" instead of a bare
+  number)
+
+### Fixed
+- Cinematic scene no longer renders blurry — the lingering fullscreen blur
+  effect and blurring timecycle are gone
+- Dialogs no longer get clipped by the menu that opened them: they render
+  above everything, scroll when tall, and Escape closes only the top layer
+
 ## v1.0.1
 
 ### Added
