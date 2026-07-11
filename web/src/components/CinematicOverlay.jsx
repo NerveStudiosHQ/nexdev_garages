@@ -40,7 +40,7 @@ export function CinematicWipe() {
 
 function IconKey({ name }) {
   return (
-    <span className="w-7 h-7 rounded-[8px] bg-white/[0.08] border border-white/[0.14] text-white flex items-center justify-center flex-shrink-0">
+    <span className="w-7 h-7 rounded-[8px] bg-[#0c0c0f]/[0.82] border border-accent/[0.45] text-accent flex items-center justify-center flex-shrink-0 shadow-[0_4px_16px_rgba(0,0,0,0.45)]">
       <Icon name={name} className="w-3.5 h-3.5" />
     </span>
   )
@@ -54,7 +54,7 @@ function ControlHint({ icons, label }) {
           <IconKey key={name} name={name} />
         ))}
       </div>
-      <span className="text-[12px] font-medium text-white/70 whitespace-nowrap">{label}</span>
+      <span className="text-[12.5px] font-semibold text-white/90 whitespace-nowrap">{label}</span>
     </div>
   )
 }
@@ -119,10 +119,13 @@ function ActionsBar({ actions, fmt, t }) {
               className={`flex items-center gap-2.5 h-11 px-5 rounded-[12px] border ${
                 selected
                   ? "bg-accent border-accent text-accent-text shadow-[0_10px_36px_rgba(0,0,0,0.55)]"
-                  : "bg-transparent border-white/[0.28] text-white cine-text-shadow"
+                  : "bg-[#0c0c0f]/[0.82] border-accent/[0.45] text-white shadow-[0_6px_24px_rgba(0,0,0,0.45)]"
               }`}
             >
-              <Icon name={ACTION_ICONS[item.id] || "settings"} className="w-4 h-4 flex-shrink-0" />
+              <Icon
+                name={ACTION_ICONS[item.id] || "settings"}
+                className={`w-4 h-4 flex-shrink-0 ${selected ? "" : "text-accent"}`}
+              />
               <span className="text-[13.5px] font-semibold whitespace-nowrap">{item.label}</span>
               {item.cost > 0 && (
                 <span
