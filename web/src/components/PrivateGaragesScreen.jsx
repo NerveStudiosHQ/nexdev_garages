@@ -46,7 +46,7 @@ export default function PrivateGaragesScreen({ data, onClose, flash }) {
   }
 
   return (
-    <Panel icon={<Icon name="home" className="w-[18px] h-[18px]" />} title={t("createPrivateGarage")} onClose={onClose} footerLeft={`${filtered.length}`}>
+    <Panel icon={<Icon name="home" className="w-[18px] h-[18px]" />} title={t("createPrivateGarage")} onClose={onClose} footerLeft={`${filtered.length} ${t("garages")}`}>
       <div className="flex items-center gap-[10px] px-5 py-[14px] border-b border-white/[0.06] flex-shrink-0">
         <div className="flex items-center gap-[10px] flex-1 bg-white/5 border border-white/10 rounded-[10px] px-[14px] h-10 focus-within:border-white/30 transition-colors">
           <Icon name="search" className="w-4 h-4 text-white/40 flex-shrink-0" />
