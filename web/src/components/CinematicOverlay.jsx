@@ -40,7 +40,7 @@ export function CinematicWipe() {
 
 function IconKey({ name }) {
   return (
-    <span className="w-7 h-7 rounded-[8px] bg-white/[0.08] border border-white/[0.14] flex items-center justify-center text-white flex-shrink-0">
+    <span className="w-7 h-7 rounded-[8px] bg-white/[0.08] border border-white/[0.14] text-white flex items-center justify-center flex-shrink-0">
       <Icon name={name} className="w-3.5 h-3.5" />
     </span>
   )
@@ -59,22 +59,27 @@ function ControlHint({ icons, label }) {
   )
 }
 
-function StatRow({ label, value }) {
+/** One big open-air stat: tiny tracked label, large number, thin fill bar.
+    No panel behind it — text shadows carry the readability. */
+function StatBlock({ label, value }) {
   const pct = Math.max(0, Math.min(100, Math.round(value ?? 0)))
   return (
-    <div className="flex items-center gap-3">
-      <span className="w-[52px] text-[12px] font-medium text-white/50 flex-shrink-0">{label}</span>
-      <div className="flex-1 h-[4px] bg-white/10 rounded-full overflow-hidden">
+    <div className="flex flex-col gap-2 w-[96px]">
+      <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-white/60 cine-text-shadow whitespace-nowrap">
+        {label}
+      </span>
+      <span className="font-mono text-[34px] font-semibold leading-none tabular-nums text-white cine-text-shadow">
+        {pct}
+        <span className="text-[15px] font-medium text-white/55 ml-0.5">%</span>
+      </span>
+      <div className="h-[3px] bg-white/[0.18] rounded-full overflow-hidden">
         <motion.div
-          className="h-full bg-accent/50 rounded-full"
+          className="h-full bg-accent rounded-full"
           initial={{ width: 0 }}
           animate={{ width: `${pct}%` }}
-          transition={{ duration: 0.45, ease: "easeOut" }}
+          transition={{ duration: 0.5, ease: "easeOut" }}
         />
       </div>
-      <span className="w-[38px] font-mono text-[12px] text-white/70 text-right tabular-nums flex-shrink-0">
-        {pct}%
-      </span>
     </div>
   )
 }
@@ -90,50 +95,39 @@ const ACTION_ICONS = {
   goInside: "arrow-enter",
 }
 
-/** Keyboard-driven actions drawer — rises from the bottom control bar when opened. */
-function ActionsDrawer({ actions, fmt, t }) {
+/** Keyboard-driven actions bar — a row of buttons across the top of the
+    screen while the drawer is open. LEFT/RIGHT move the selection in-game. */
+function ActionsBar({ actions, fmt, t }) {
   if (!actions?.items?.length) return null
 
   return (
     <motion.div
-      className="w-[min(380px,calc(100vw-2rem))] cine-actions rounded-[16px] overflow-hidden origin-bottom"
-      initial={{ opacity: 0, y: 28, scale: 0.94 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: 18, scale: 0.97 }}
-      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+      className="absolute top-0 inset-x-0 flex flex-col items-center gap-3 pt-8 px-10"
+      initial={{ opacity: 0, y: -18 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -18 }}
+      transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
     >
-      <div className="cine-actions-header flex items-center justify-between gap-3 px-4 py-3 cine-text-shadow">
-        <span className="text-[13px] font-semibold text-white">{t("cinematicActions")}</span>
-        <span className="text-[11px] font-medium text-white/70 whitespace-nowrap">↑ ↓ · Enter · Esc</span>
-      </div>
-
-      <div className="flex flex-col p-2 gap-1 max-h-[min(320px,42vh)] overflow-y-auto">
+      <div className="flex items-stretch justify-center gap-2.5 flex-wrap max-w-full">
         {actions.items.map((item, i) => {
           const selected = i + 1 === actions.selected
           return (
             <motion.div
               key={item.id}
-              layout
-              className={`relative flex items-center gap-3 min-h-[42px] px-3.5 py-2 rounded-[10px] transition-colors ${
+              animate={{ scale: selected ? 1.06 : 1 }}
+              transition={{ duration: 0.16, ease: "easeOut" }}
+              className={`flex items-center gap-2.5 h-11 px-5 rounded-[12px] border ${
                 selected
-                  ? "bg-accent text-accent-text shadow-[0_0_0_1px_rgba(255,255,255,0.12)]"
-                  : "text-white cine-text-shadow"
+                  ? "bg-accent border-accent text-accent-text shadow-[0_10px_36px_rgba(0,0,0,0.55)]"
+                  : "bg-transparent border-white/[0.28] text-white cine-text-shadow"
               }`}
             >
-              {selected && (
-                <motion.span
-                  layoutId="cine-action-indicator"
-                  className="absolute left-0 inset-y-2 w-[3px] rounded-full bg-accent-text/80"
-                  aria-hidden
-                  transition={{ duration: 0.18, ease: "easeOut" }}
-                />
-              )}
               <Icon name={ACTION_ICONS[item.id] || "settings"} className="w-4 h-4 flex-shrink-0" />
-              <span className="text-[13.5px] font-medium leading-tight">{item.label}</span>
+              <span className="text-[13.5px] font-semibold whitespace-nowrap">{item.label}</span>
               {item.cost > 0 && (
                 <span
-                  className={`ml-auto font-mono text-[12px] flex-shrink-0 ${
-                    selected ? "text-accent-text/75" : "text-white/45"
+                  className={`font-mono text-[12px] flex-shrink-0 ${
+                    selected ? "text-accent-text/75" : "text-white/50"
                   }`}
                 >
                   {fmt.money(item.cost)}
@@ -143,6 +137,7 @@ function ActionsDrawer({ actions, fmt, t }) {
           )
         })}
       </div>
+      <span className="text-[11.5px] font-medium text-white/60 cine-text-shadow">← → · Enter · Esc</span>
     </motion.div>
   )
 }
@@ -157,11 +152,24 @@ export default function CinematicOverlay({ data, actions }) {
   const out = vehicle.state === "out"
   const vignette = Math.max(0, Math.min(1, effects?.vignette ?? 0))
 
+  // Status flags rendered as open text next to the plate — no chips, no boxes
+  const flags = [
+    out && {
+      text: returnCost > 0 ? `${t("filterOut")} · ${fmt.money(returnCost)}` : t("filterOut"),
+      accent: true,
+    },
+    vehicle.financed && { text: t("vehicleFinanced") },
+    vehicle.sharedAccess && { text: t("sharedVehicle") },
+    vehicle.needsService && { text: t("vehicleNeedsService") },
+  ].filter(Boolean)
+
+  const pad2 = (n) => String(Math.max(0, n || 0)).padStart(2, "0")
+
   return (
     <div className="absolute inset-0 pointer-events-none">
-      {/* Edge vignette — hide while the actions list is open so it does not
-          stack a dark layer behind the transparent menu on the right. */}
-      {vignette > 0 && !actions && (
+      {/* Edge vignette — a deep soft gradient drawn in CEF (the game can't be
+          blurred from here); the showroom darkness handles the scene itself. */}
+      {vignette > 0 && (
         <motion.div
           className="absolute inset-0"
           style={{
@@ -174,89 +182,105 @@ export default function CinematicOverlay({ data, actions }) {
           transition={{ duration: 0.65, ease: "easeOut" }}
         />
       )}
-      {/* Top-center: position in the list */}
-      <motion.div
-        className="absolute top-8 left-1/2 -translate-x-1/2 flex items-center gap-2 font-mono text-[12px] text-white/60"
-        initial={{ opacity: 0, y: -8 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -8 }}
-        transition={{ duration: 0.2, ease: "easeOut" }}
-      >
-        <span className="text-white/35">‹</span>
-        <span className="tabular-nums">
-          {index} / {total}
-        </span>
-        <span className="text-white/35">›</span>
-      </motion.div>
+      {/* Top of the screen: the navigation zone. While browsing it shows the
+          position counter with the control hints right underneath; opening the
+          drawer swaps the whole zone for the actions button bar. */}
+      <AnimatePresence mode="wait">
+        {!actions ? (
+          <motion.div
+            key="browse-top"
+            className="absolute top-8 inset-x-0 flex flex-col items-center gap-[18px]"
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.22, ease: "easeOut" }}
+          >
+            <div className="flex items-center gap-4 cine-text-shadow">
+              <span className="text-white/40 text-[17px]">‹</span>
+              <span className="font-mono text-[16px] font-semibold tracking-[0.14em] tabular-nums text-white/90">
+                {pad2(index)} <span className="text-white/40">/ {pad2(total)}</span>
+              </span>
+              <span className="text-white/40 text-[17px]">›</span>
+            </div>
 
-      {/* Bottom-left: vehicle info card */}
+            <div className="flex items-center gap-5 cine-text-shadow">
+              <ControlHint icons={["arrow-left", "arrow-right"]} label={t("cinematicBrowse")} />
+              <span className="w-px h-5 bg-white/[0.18]" />
+              <ControlHint icons={["enter"]} label={t("cinematicDrive")} />
+              <span className="w-px h-5 bg-white/[0.18]" />
+              <ControlHint icons={["arrow-up"]} label={t("cinematicActions")} />
+              <span className="w-px h-5 bg-white/[0.18]" />
+              <ControlHint icons={["backspace"]} label={t("cinematicExit")} />
+            </div>
+          </motion.div>
+        ) : (
+          <ActionsBar key="actions-top" actions={actions} fmt={fmt} t={t} />
+        )}
+      </AnimatePresence>
+
+      {/* Bottom-left: big open typography straight on the scene — garage label,
+          display-size vehicle name, plate + status flags. No card, no borders. */}
       <motion.div
         key={vehicle.plate}
-        className="absolute bottom-10 left-10 w-[340px] cine-hud rounded-[14px] overflow-hidden"
-        initial={{ opacity: 0, x: -12 }}
-        animate={{ opacity: 1, x: 0 }}
-        exit={{ opacity: 0, x: -12 }}
-        transition={{ duration: 0.2, ease: "easeOut" }}
+        className="absolute bottom-12 left-12 max-w-[44vw] flex flex-col gap-3"
+        initial={{ opacity: 0, y: 22 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: 22 }}
+        transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
       >
-        <div className="flex flex-col gap-[7px] px-5 pt-4 pb-3.5 border-b border-white/[0.08]">
-          {garageLabel && (
-            <span className="text-[11.5px] font-medium text-white/45 whitespace-nowrap overflow-hidden text-ellipsis">
-              {garageLabel}
+        {garageLabel && (
+          <span className="text-[12.5px] font-bold uppercase tracking-[0.32em] text-white/55 cine-text-shadow">
+            {garageLabel}
+          </span>
+        )}
+        <h1 className="text-[clamp(38px,4.8vw,64px)] font-extrabold uppercase leading-[0.95] tracking-[-0.01em] text-white cine-text-shadow [overflow-wrap:anywhere]">
+          {vehicle.name}
+        </h1>
+        <div className="flex items-baseline gap-x-5 gap-y-1 flex-wrap">
+          <span className="font-mono text-[21px] font-semibold tracking-[0.1em] text-accent cine-text-shadow whitespace-nowrap">
+            {vehicle.plate}
+          </span>
+          {flags.map((flag) => (
+            <span
+              key={flag.text}
+              className={`text-[12px] font-bold uppercase tracking-[0.18em] cine-text-shadow whitespace-nowrap ${
+                flag.accent ? "text-accent" : "text-white/55"
+              }`}
+            >
+              {flag.text}
             </span>
-          )}
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-[17px] font-semibold whitespace-nowrap overflow-hidden text-ellipsis">
-              {vehicle.name}
-            </span>
-            <span className="inline-flex items-center h-[21px] px-[7px] font-mono text-[11px] font-semibold text-accent-text bg-accent rounded-[6px] whitespace-nowrap flex-shrink-0">
-              {vehicle.plate}
-            </span>
-          </div>
-          {out && (
-            <span className="text-[12px] font-medium text-white/50">
-              {t("filterOut")}
-              {returnCost > 0 && ` · ${fmt.money(returnCost)}`}
-            </span>
-          )}
-          {(vehicle.financed || vehicle.sharedAccess || vehicle.needsService) && (
-            <div className="flex items-center gap-2 flex-wrap">
-              {vehicle.financed && (
-                <span className="inline-flex items-center h-[21px] px-[7px] text-[11px] font-medium text-white/45 border border-white/[0.14] rounded-[6px] whitespace-nowrap">
-                  {t("vehicleFinanced")}
-                </span>
-              )}
-              {vehicle.sharedAccess && (
-                <span className="inline-flex items-center h-[21px] px-[7px] text-[11px] font-medium text-white/45 border border-white/[0.14] rounded-[6px] whitespace-nowrap">
-                  {t("sharedVehicle")}
-                </span>
-              )}
-              {vehicle.needsService && (
-                <span className="inline-flex items-center h-[21px] px-[7px] text-[11px] font-medium text-white/45 border border-white/[0.14] rounded-[6px] whitespace-nowrap">
-                  {t("vehicleNeedsService")}
-                </span>
-              )}
-            </div>
-          )}
+          ))}
+        </div>
+      </motion.div>
+
+      {/* Bottom-right: stats spread out as big numbers, mileage / class /
+          performance mods as quiet lines underneath — same no-box treatment. */}
+      <motion.div
+        key={`stats-${vehicle.plate}`}
+        className="absolute bottom-12 right-12 flex flex-col items-end gap-4"
+        initial={{ opacity: 0, y: 22 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: 22 }}
+        transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1], delay: 0.04 }}
+      >
+        <div className="flex items-end gap-8">
+          <StatBlock label={t("fuel")} value={vehicle.fuel} />
+          <StatBlock label={t("engine")} value={vehicle.engine} />
+          <StatBlock label={t("body")} value={vehicle.body} />
         </div>
 
-        <div className="flex flex-col gap-2.5 px-5 py-3.5">
-          <StatRow label={t("fuel")} value={vehicle.fuel} />
-          <StatRow label={t("engine")} value={vehicle.engine} />
-          <StatRow label={t("body")} value={vehicle.body} />
-        </div>
-
-        {(vehicle.mileage > 0 || vehicle.speedClass || vehicle.speedClassLabel) && (
-          <div className="flex items-center justify-between gap-3 px-5 py-[11px] border-t border-white/[0.08]">
-            {vehicle.mileage > 0 ? (
-              <span className="text-[12.5px] text-white/50">
-                {t("mileage")}{" "}
-                <span className="font-mono font-medium text-white/65">{Math.round(vehicle.mileage)} km</span>
+        {(vehicle.mileage > 0 || vehicle.speedClassLabel || vehicle.speedClass) && (
+          <div className="flex items-baseline gap-2.5 text-[13px] font-medium text-white/60 cine-text-shadow">
+            {vehicle.mileage > 0 && (
+              <span>
+                <span className="font-mono text-white/80">{Math.round(vehicle.mileage)}</span> km
               </span>
-            ) : (
-              <span />
+            )}
+            {vehicle.mileage > 0 && (vehicle.speedClassLabel || vehicle.speedClass) && (
+              <span className="text-white/30">·</span>
             )}
             {(vehicle.speedClassLabel || vehicle.speedClass) && (
-              <span className="inline-flex items-center h-[21px] px-[7px] text-[11px] font-bold text-white/90 border border-white/[0.22] rounded-[6px] whitespace-nowrap bg-white/[0.06]">
+              <span className="font-bold uppercase tracking-[0.14em] text-white/75">
                 {vehicle.speedClassLabel || vehicle.speedClass}
               </span>
             )}
@@ -264,47 +288,17 @@ export default function CinematicOverlay({ data, actions }) {
         )}
 
         {features?.vehicleMods && (vehicle.performanceMods || []).length > 0 && (
-          <div className="flex flex-col gap-2.5 px-5 py-3.5 border-t border-white/[0.08]">
+          <div className="flex flex-col items-end gap-1.5">
             {(vehicle.performanceMods || []).map((mod) => (
-              <div key={mod.id} className="flex items-center justify-between gap-3 text-[12.5px]">
+              <div key={mod.id} className="flex items-baseline gap-3 text-[12.5px] cine-text-shadow">
                 <span className="text-white/45">{mod.label}</span>
-                <span className="font-medium text-white/75">{mod.value}</span>
+                <span className="font-medium text-white/80">{mod.value}</span>
               </div>
             ))}
           </div>
         )}
       </motion.div>
 
-      {/* Bottom-center dock: actions rise above the control bar */}
-      <motion.div
-        className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-3"
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 10 }}
-        transition={{ duration: 0.2, ease: "easeOut" }}
-      >
-        <AnimatePresence mode="popLayout">
-          {actions && <ActionsDrawer key="actions" actions={actions} fmt={fmt} t={t} />}
-        </AnimatePresence>
-
-        <motion.div
-          className={`flex items-center gap-5 h-12 px-5 cine-hud rounded-[14px] ${
-            actions ? "ring-1 ring-accent/35" : ""
-          }`}
-          animate={actions ? { scale: 1.02 } : { scale: 1 }}
-          transition={{ duration: 0.22, ease: "easeOut" }}
-        >
-          <ControlHint icons={["arrow-left", "arrow-right"]} label={t("cinematicBrowse")} />
-          <span className="w-px h-5 bg-white/[0.08]" />
-          <ControlHint icons={["enter"]} label={t("cinematicDrive")} />
-          <span className="w-px h-5 bg-white/[0.08]" />
-          <div className={actions ? "rounded-[10px] bg-accent/15 px-2 py-1 -my-1" : ""}>
-            <ControlHint icons={["arrow-up"]} label={t("cinematicActions")} />
-          </div>
-          <span className="w-px h-5 bg-white/[0.08]" />
-          <ControlHint icons={["backspace"]} label={t("cinematicExit")} />
-        </motion.div>
-      </motion.div>
     </div>
   )
 }

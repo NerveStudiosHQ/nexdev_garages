@@ -510,11 +510,12 @@ local function confirmTakeout()
 end
 
 --
--- Actions drawer: every management feature from the classic panel, natively
--- inside the cinematic. UP opens the drawer, UP/DOWN navigate, ENTER runs the
--- selected action. Instant actions (pin / repair / track / go inside) execute
--- in place; input actions (transfer / share / sell / rename) hand NUI focus
--- to the regular themed modals over the cinematic scene, then return here.
+-- Actions bar: every management feature from the classic panel, natively
+-- inside the cinematic. UP opens the button bar across the top of the screen,
+-- LEFT/RIGHT navigate, ENTER runs the selected action. Instant actions
+-- (pin / repair / track / go inside) execute in place; input actions
+-- (transfer / share / sell / rename) hand NUI focus to the regular themed
+-- modals over the cinematic scene, then return here.
 --
 
 local function transfersUiPayload()
@@ -732,9 +733,11 @@ local function controlLoop()
             closeCinematic()
           end
         elseif mode == "actions" then
-          if IsDisabledControlJustPressed(0, 172) then -- UP
+          -- The actions bar is horizontal (top of the screen) — LEFT/RIGHT
+          -- move the selection; UP/DOWN still work for muscle memory
+          if IsDisabledControlJustPressed(0, 174) or IsDisabledControlJustPressed(0, 172) then -- LEFT / UP
             moveActionSelection(-1)
-          elseif IsDisabledControlJustPressed(0, 173) then -- DOWN
+          elseif IsDisabledControlJustPressed(0, 175) or IsDisabledControlJustPressed(0, 173) then -- RIGHT / DOWN
             moveActionSelection(1)
           elseif IsDisabledControlJustPressed(0, 191) or IsDisabledControlJustPressed(0, 38) then -- ENTER / E
             local ok, err = pcall(runAction)
