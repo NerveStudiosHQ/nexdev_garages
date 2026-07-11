@@ -62,6 +62,20 @@ local function stopScreenEffects()
   AnimpostfxPlay("MinigameTransitionOut", 0, false)
 end
 
+-- Shallow DoF only renders on frames where SetUseHiDof is asserted; the loop
+-- dies with the cinematic and the DoF params die with the cams
+local function startDofLoop()
+  local dof = cinematicConfig().dof
+  if not dof or dof.enabled == false then return end
+
+  CreateThread(function()
+    while active do
+      SetUseHiDof()
+      Wait(0)
+    end
+  end)
+end
+
 local function stopHudHide()
   if cinematicConfig().hideHud == false then return end
 
@@ -255,6 +269,24 @@ end
 -- Camera
 --
 
+-- Shallow depth of field: the vehicle sits inside a sharp focus window and
+-- the scene behind it falls out of focus. Distance-based (camera DoF), so the
+-- car itself stays crisp — unlike a fullscreen blur postfx. Needs
+-- SetUseHiDof() every rendered frame, see the loop in OpenCinematicGarage.
+---@param newCam integer
+---@param camDistance number camera -> focus point distance
+local function applyCameraDof(newCam, camDistance)
+  local dof = cinematicConfig().dof
+  if not dof or dof.enabled == false then return end
+
+  SetCamUseShallowDofMode(newCam, true)
+  -- Focus runs from just in front of the vehicle to a few metres past it;
+  -- everything beyond the far plane blurs progressively
+  SetCamNearDof(newCam, math.max(0.1, camDistance - (tonumber(dof.nearOffset) or 2.5)))
+  SetCamFarDof(newCam, camDistance + (tonumber(dof.farOffset) or 7.0))
+  SetCamDofStrength(newCam, tonumber(dof.strength) or 0.75)
+end
+
 -- Frame the vehicle from the configured front three-quarter offsets. The first
 -- call blends in from gameplay; switches interp between cams, destroying the
 -- retired cam once the interp is done so nothing leaks.
@@ -270,6 +302,7 @@ local function pointCameraAt(vehicle, interpMs)
   SetCamCoord(newCam, pos.x, pos.y, pos.z)
   PointCamAtCoord(newCam, focus.x, focus.y, focus.z)
   SetCamFov(newCam, camera.fov or 35.0)
+  applyCameraDof(newCam, #(pos - focus))
 
   if cam and DoesCamExist(cam) and interpMs > 0 then
     local oldCam = cam
@@ -711,6 +744,7 @@ function OpenCinematicGarage(garageId, garage, rows, ctx)
   busy = false
   startScreenEffects()
   startHudHide()
+  startDofLoop()
 
   if not showIndex(1, 1, 0) then
     closeCinematic()

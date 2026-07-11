@@ -65,6 +65,12 @@ Nex.Config = {
     switchMs = 350,       -- camera interp when changing vehicles
     screenEffects = true,   -- held vignette while browsing, bright pulse in/out
     vignetteStrength = 1.0, -- 0.0 - 1.0 intensity of the held vignette
+    dof = {                 -- depth of field: vehicle in focus, background blurred
+      enabled = true,
+      strength = 0.75,      -- 0.0 - 1.0 background blur intensity
+      nearOffset = 2.5,     -- focus starts this many metres in front of the vehicle
+      farOffset = 7.0,      -- focus ends this many metres behind it; further = blur
+    },
     wipeTransition = true,  -- accent-edged wipe panel sweeping across on enter & exit
     seatPlayer = true,      -- sit the player in the previewed vehicle's driver seat
     hideHud = true,         -- hide minimap, GTA HUD, and detected framework HUDs while browsing
