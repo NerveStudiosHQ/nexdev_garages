@@ -226,6 +226,7 @@ export function Select({ value, onChange, children, className = "" }) {
           {open && pos && (
             <motion.div
               ref={menuRef}
+              data-nex-select-menu
               className="fixed z-[500] max-h-[240px] overflow-y-auto bg-[#131316] border border-white/[0.12] rounded-[10px] shadow-[0_18px_50px_rgba(0,0,0,0.75)] py-[5px]"
               style={{ left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom }}
               initial={{ opacity: 0, y: pos.top != null ? -4 : 4, scale: 0.99 }}
@@ -362,13 +363,33 @@ export function StatBar({ label, value }) {
   )
 }
 
-/** Modal shell: plain dark overlay (no backdrop-filter — FiveM CEF constraint). */
+/** Modal shell: plain dark overlay (no backdrop-filter — FiveM CEF constraint).
+
+    Renders through a portal into the app root so the dialog is sized against
+    the viewport, never against the panel that opened it (panels are
+    overflow-hidden and would clip a tall dialog). The app root — not
+    document.body — is the target so nex:hide still hides open dialogs. */
 export function Modal({ open, onClose, title, width = 400, children, footer }) {
-  return (
+  // Escape closes only this dialog, not the panel behind it. Capture phase so
+  // the app-level close handler never sees the event; an open Select dropdown
+  // is above the dialog and gets to handle Escape first.
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e) => {
+      if (e.key !== "Escape") return
+      if (document.querySelector("[data-nex-select-menu]")) return
+      e.stopPropagation()
+      if (onClose) onClose()
+    }
+    window.addEventListener("keydown", onKey, true)
+    return () => window.removeEventListener("keydown", onKey, true)
+  }, [open, onClose])
+
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
-          className="absolute inset-0 bg-black/[0.72] flex items-center justify-center z-20"
+          className="absolute inset-0 bg-black/[0.72] flex items-center justify-center z-[100] p-6"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -378,27 +399,28 @@ export function Modal({ open, onClose, title, width = 400, children, footer }) {
           }}
         >
           <motion.div
-            className="bg-modal border border-white/[0.12] rounded-[14px] flex flex-col overflow-hidden shadow-[0_30px_90px_rgba(0,0,0,0.85)]"
-            style={{ width }}
+            className="bg-modal border border-white/[0.12] rounded-[14px] flex flex-col overflow-hidden shadow-[0_30px_90px_rgba(0,0,0,0.85)] max-h-full"
+            style={{ width, maxWidth: "100%" }}
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.97 }}
             transition={{ duration: 0.16, ease: "easeOut" }}
           >
-            <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08]">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08] flex-shrink-0">
               <span className="text-[15px] font-semibold">{title}</span>
               <CloseButton small onClick={onClose} />
             </div>
-            <div className="px-5 py-[18px] flex flex-col gap-4">{children}</div>
+            <div className="px-5 py-[18px] flex flex-col gap-4 overflow-y-auto min-h-0">{children}</div>
             {footer && (
-              <div className="flex flex-row-reverse items-center justify-start gap-2.5 px-5 py-4 border-t border-white/[0.08] bg-white/[0.02]">
+              <div className="flex flex-row-reverse flex-wrap items-center justify-start gap-2.5 px-5 py-4 border-t border-white/[0.08] bg-white/[0.02] flex-shrink-0">
                 {footer}
               </div>
             )}
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.getElementById("nex-app-root") ?? document.body
   )
 }
 

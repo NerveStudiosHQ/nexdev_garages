@@ -189,6 +189,7 @@ export default function App() {
 
   return (
     <div
+      id="nex-app-root"
       className={`w-full h-full flex items-center justify-center text-white overflow-hidden relative ${
         isBrowser ? "browser-bg" : ""
       } ${hidden ? "invisible pointer-events-none" : ""}`}
