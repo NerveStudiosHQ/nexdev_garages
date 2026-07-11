@@ -172,6 +172,27 @@ local function sendOverlay(action, data)
   SendNUIMessage({ action = action, data = data })
 end
 
+--
+-- Private routing bucket: browse alone so other players and their vehicles
+-- never appear in the shot (or park on the preview pad mid-browse). The swap
+-- happens behind the wipe; the previous bucket is always restored on exit so
+-- the player lands back with their friends — and BEFORE the real vehicle
+-- spawns on takeout, so it is created in the bucket everyone else is in.
+--
+
+local usingPrivateBucket = false
+
+local function enterPrivateBucket()
+  if cinematicConfig().privateBucket == false then return end
+  usingPrivateBucket = lib.callback.await("nex_garages:server:cinematic-enter-bucket", false) == true
+end
+
+local function exitPrivateBucket()
+  if not usingPrivateBucket then return end
+  usingPrivateBucket = false
+  lib.callback.await("nex_garages:server:cinematic-exit-bucket", false)
+end
+
 -- One panel sweeping across the whole screen; used on the way in AND out.
 -- Returns true once the screen is fully covered.
 local function playWipeAndWaitForCover()
@@ -431,6 +452,7 @@ local function closeCinematic(alreadyCovered)
   deletePreview()
   restorePlayerPosition()
   originalPos = nil
+  exitPrivateBucket()
 
   stopScreenEffects()
   stopShowroom()
@@ -802,6 +824,7 @@ function OpenCinematicGarage(garageId, garage, rows, ctx)
   Nex.Bridge.Client.HideTextUI()
   active = true
   busy = false
+  enterPrivateBucket()
   startScreenEffects()
   startHudHide()
   startDofLoop()

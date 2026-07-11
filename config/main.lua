@@ -80,6 +80,8 @@ Nex.Config = {
     wipeTransition = true,  -- accent-edged wipe panel sweeping across on enter & exit
     seatPlayer = true,      -- sit the player in the previewed vehicle's driver seat
     hideHud = true,         -- hide minimap, GTA HUD, and detected framework HUDs while browsing
+    privateBucket = true,   -- browse in a private routing bucket: other players and their
+                            -- vehicles never appear in the shot; always restored on exit
   },
 
   -- ── Misc ────────────────────────────────────────────────────────────────────

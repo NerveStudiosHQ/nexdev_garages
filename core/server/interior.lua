@@ -86,8 +86,46 @@ lib.callback.register("nex_garages:server:exit-interior", function(src)
   return true
 end)
 
+--
+-- Cinematic garage isolation: the browsing player moves into a private bucket
+-- so other players (and their freshly spawned vehicles) never wander into the
+-- shot. Unlike interiors this ALWAYS restores the previous bucket on exit —
+-- the player never moved anywhere, they must land back with their friends.
+--
+
+local CINEMATIC_BUCKET_BASE = 30000
+local playersInCinematic = {} -- src -> previous bucket
+
+lib.callback.register("nex_garages:server:cinematic-enter-bucket", function(src)
+  if playersInCinematic[src] ~= nil then return true end -- already isolated
+
+  playersInCinematic[src] = GetPlayerRoutingBucket(src)
+  local bucket = CINEMATIC_BUCKET_BASE + src
+  SetPlayerRoutingBucket(src, bucket)
+  SetRoutingBucketPopulationEnabled(bucket, false)
+  return true
+end)
+
+lib.callback.register("nex_garages:server:cinematic-exit-bucket", function(src)
+  local previous = playersInCinematic[src]
+  if previous == nil then return true end
+
+  playersInCinematic[src] = nil
+  SetPlayerRoutingBucket(src, previous)
+  return true
+end)
+
 AddEventHandler("playerDropped", function()
   local src = source
   playersInside[src] = nil
+  playersInCinematic[src] = nil
   Nex.Security.EndInteriorSession(src)
+end)
+
+-- Never strand players in an isolation bucket across a resource restart
+AddEventHandler("onResourceStop", function(resource)
+  if resource ~= GetCurrentResourceName() then return end
+  for src, previous in pairs(playersInCinematic) do
+    SetPlayerRoutingBucket(src, previous)
+  end
 end)
