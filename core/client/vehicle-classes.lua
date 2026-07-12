@@ -46,15 +46,20 @@ function GetVehicleMaxFlatVel(model)
   return value
 end
 
----@param modelOrVehicle string|number
+---@param modelOrVehicle string|number model name, model hash, or live entity handle
+---@param isEntity? boolean set true only when passing a live vehicle entity handle
 ---@return string|nil classId
-function GetVehicleSpeedClass(modelOrVehicle)
+function GetVehicleSpeedClass(modelOrVehicle, isEntity)
   if not GetVehicleClassConfig().enabled then return nil end
 
   local modelName
   local maxFlat
 
-  if type(modelOrVehicle) == "number" and DoesEntityExist(modelOrVehicle) then
+  -- A joaat model hash is a full 32-bit number; passing it to DoesEntityExist
+  -- makes the native index past the script-guid pool and hard-crash (access
+  -- violation). Only probe the entity path when the caller confirms this is a
+  -- real handle — model lookups must never touch the native.
+  if isEntity and type(modelOrVehicle) == "number" and DoesEntityExist(modelOrVehicle) then
     local field = (GetVehicleClassConfig().handlingField or "fInitialDriveMaxFlatVel")
     maxFlat = GetVehicleHandlingFloat(modelOrVehicle, "CHandlingData", field)
     modelName = GetEntityArchetypeName(modelOrVehicle)

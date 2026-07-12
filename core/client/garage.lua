@@ -137,7 +137,7 @@ RegisterNetEvent("nex_garages:client:store-vehicle", function(garageId, _, _)
   end
 
   if GarageUsesVehicleClasses(garage) then
-    local classId = GetVehicleSpeedClass(vehicle)
+    local classId = GetVehicleSpeedClass(vehicle, true)
     if not GarageAllowsVehicleClass(garage, classId) then
       return Nex.Bridge.Client.Notify(
         localeFormat(Locale.vehicleClassNotAllowedError, VehicleClassLabel(classId)),
