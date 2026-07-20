@@ -1,5 +1,5 @@
 -- ================================================================
---   nex_garages | QBCore install
+--   nexdev_garages | QBCore install
 -- ----------------------------------------------------------------
 --   Extends `player_vehicles` with garage / impound state and
 --   creates the private garage table. Safe to re-run at any time.
@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS `player_priv_garages` (
 
 -- In-game created garages (public / job / gang) -----------------
 
-CREATE TABLE IF NOT EXISTS `nex_custom_garages` (
+CREATE TABLE IF NOT EXISTS `nexdev_custom_garages` (
     `id`           INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `name`         VARCHAR(255) NOT NULL,
     `garage_type`  VARCHAR(50)  NOT NULL DEFAULT 'personal',
@@ -59,8 +59,8 @@ CREATE TABLE IF NOT EXISTS `nex_custom_garages` (
     UNIQUE KEY `name` (`name`)
 );
 
-ALTER TABLE `nex_custom_garages`
+ALTER TABLE `nexdev_custom_garages`
     ADD COLUMN IF NOT EXISTS `disabled` TINYINT(1) DEFAULT 0;
 
-ALTER TABLE `nex_custom_garages`
+ALTER TABLE `nexdev_custom_garages`
     ADD COLUMN IF NOT EXISTS `vehicle_classes` LONGTEXT DEFAULT '[]';

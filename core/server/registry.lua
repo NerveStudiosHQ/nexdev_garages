@@ -219,7 +219,7 @@ end
 -- Available locations callback (drives client blips/zones)
 --
 
-lib.callback.register("nex_garages:server:get-available-garage-locations", function(src)
+lib.callback.register("nexdev_garages:server:get-available-garage-locations", function(src)
   local available = {}
 
   for garageId, garage in pairs(Nex.Garages) do
@@ -302,21 +302,21 @@ local function addExternalGarage(garageId, data)
 
   Nex.Garages[garageId].vehicleClasses = registryVehicleClasses(data, nil)
 
-  TriggerClientEvent("nex_garages:client:update-blips-text-uis", -1)
+  TriggerClientEvent("nexdev_garages:client:update-blips-text-uis", -1)
   return true
 end
 
-RegisterNetEvent("nex_garages:server:add-garage", function(garageId, data)
+RegisterNetEvent("nexdev_garages:server:add-garage", function(garageId, data)
   -- Server-side resources only; block players triggering this over the network
   if source and source > 0 then return end
   addExternalGarage(garageId, data)
 end)
 
-RegisterNetEvent("nex_garages:server:remove-garage", function(garageId)
+RegisterNetEvent("nexdev_garages:server:remove-garage", function(garageId)
   if source and source > 0 then return end
   if Nex.Garages[garageId] and not Nex.Garages[garageId].registered then
     Nex.Garages[garageId] = nil
-    TriggerClientEvent("nex_garages:client:update-blips-text-uis", -1)
+    TriggerClientEvent("nexdev_garages:client:update-blips-text-uis", -1)
   end
 end)
 
@@ -324,7 +324,7 @@ exports("AddGarage", addExternalGarage)
 exports("RemoveGarage", function(garageId)
   if Nex.Garages[garageId] then
     Nex.Garages[garageId] = nil
-    TriggerClientEvent("nex_garages:client:update-blips-text-uis", -1)
+    TriggerClientEvent("nexdev_garages:client:update-blips-text-uis", -1)
     return true
   end
   return false

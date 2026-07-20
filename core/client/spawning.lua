@@ -55,7 +55,7 @@ end
 function SpawnVehicleAtPoint(model, point)
   if Nex.Config.Spawning.useServerSetter then
     local hash = convertModelToHash(model)
-    local netId = lib.callback.await("nex_garages:server:spawn-vehicle", false, model, point, serverSetterType(hash))
+    local netId = lib.callback.await("nexdev_garages:server:spawn-vehicle", false, model, point, serverSetterType(hash))
     if not netId then return false end
 
     local timeout = GetGameTimer() + 10000
@@ -139,7 +139,7 @@ function SpawnJobVehicle(entry, spawn, livery, extras)
   SetVehicleOnGroundProperly(vehicle)
 
   -- Plate: configured prefix + random characters, or fully random
-  local plate = lib.callback.await("nex_garages:server:generate-spawner-plate", false, entry.plate or false)
+  local plate = lib.callback.await("nexdev_garages:server:generate-spawner-plate", false, entry.plate or false)
   if plate then SetVehicleNumberPlateText(vehicle, plate) end
 
   if entry.maxMods then

@@ -307,7 +307,7 @@ function Nex.DB.IsVehicleStored(row)
   if not row then return false end
   if row.impound == 1 or row.impound == true then return false end
 
-  -- nex_garages uses in_garage; it wins over the legacy QB/Qbox state column
+  -- nexdev_garages uses in_garage; it wins over the legacy QB/Qbox state column
   if row.in_garage == 1 or row.in_garage == true then return true end
   if row.in_garage == 0 or row.in_garage == false then return false end
 

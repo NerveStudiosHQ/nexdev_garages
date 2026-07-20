@@ -10,7 +10,7 @@
   Matching is case-insensitive and also catches compact spellings
   (spaces/symbols stripped) and common leet substitutions (1=i, 3=e, etc.).
 
-  Restart nex_garages after editing this file.
+  Restart nexdev_garages after editing this file.
 ]]
 
 Nex.Config.WordFilter = {

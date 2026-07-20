@@ -3,24 +3,24 @@
 -- Webhook URLs are read from server.cfg convars so they never live inside
 -- the resource files. Add the ones you want to enable:
 --
---   set nex_garages_webhook_store_takeout   "https://discord.com/api/webhooks/..."
---   set nex_garages_webhook_player_transfer "https://discord.com/api/webhooks/..."
---   set nex_garages_webhook_garage_transfer "https://discord.com/api/webhooks/..."
---   set nex_garages_webhook_impound         "https://discord.com/api/webhooks/..."
---   set nex_garages_webhook_private_garages "https://discord.com/api/webhooks/..."
---   set nex_garages_webhook_custom_garages  "https://discord.com/api/webhooks/..."
+--   set nexdev_garages_webhook_store_takeout   "https://discord.com/api/webhooks/..."
+--   set nexdev_garages_webhook_player_transfer "https://discord.com/api/webhooks/..."
+--   set nexdev_garages_webhook_garage_transfer "https://discord.com/api/webhooks/..."
+--   set nexdev_garages_webhook_impound         "https://discord.com/api/webhooks/..."
+--   set nexdev_garages_webhook_private_garages "https://discord.com/api/webhooks/..."
+--   set nexdev_garages_webhook_custom_garages  "https://discord.com/api/webhooks/..."
 --
 -- Use `set` (NOT `setr`) — webhook URLs must never replicate to clients.
 -- Leave a convar unset to disable that log category.
 --
 
 Nex.Webhooks = {
-  VehicleTakeOutAndInsert = GetConvar("nex_garages_webhook_store_takeout", ""),
-  VehiclePlayerTransfer   = GetConvar("nex_garages_webhook_player_transfer", ""),
-  VehicleGarageTransfer   = GetConvar("nex_garages_webhook_garage_transfer", ""),
-  Impound                 = GetConvar("nex_garages_webhook_impound", ""),
-  PrivateGarages          = GetConvar("nex_garages_webhook_private_garages", ""),
-  CustomGarages           = GetConvar("nex_garages_webhook_custom_garages", ""),
+  VehicleTakeOutAndInsert = GetConvar("nexdev_garages_webhook_store_takeout", ""),
+  VehiclePlayerTransfer   = GetConvar("nexdev_garages_webhook_player_transfer", ""),
+  VehicleGarageTransfer   = GetConvar("nexdev_garages_webhook_garage_transfer", ""),
+  Impound                 = GetConvar("nexdev_garages_webhook_impound", ""),
+  PrivateGarages          = GetConvar("nexdev_garages_webhook_private_garages", ""),
+  CustomGarages           = GetConvar("nexdev_garages_webhook_custom_garages", ""),
 }
 
 --[[

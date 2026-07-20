@@ -173,7 +173,7 @@ AddEventHandler("onResourceStop", function(resourceName)
   cleanupSpawnPlacement()
 end)
 
-RegisterNetEvent("nex_garages:client:open-custom-garages", function(garages, jobs, gangs, vehicleClasses)
+RegisterNetEvent("nexdev_garages:client:open-custom-garages", function(garages, jobs, gangs, vehicleClasses)
   OpenNui("nex:openCustomGarages", {
     garages = garages or {},
     jobs = jobs or {},
@@ -212,7 +212,7 @@ function CustomGarageSave(body, isUpdate, cb)
     }
   end
 
-  local resp = lib.callback.await("nex_garages:server:custom-garage-save", false, {
+  local resp = lib.callback.await("nexdev_garages:server:custom-garage-save", false, {
     id = isUpdate and body.id or nil,
     configName = body.configName,
     name = body.name,
@@ -235,7 +235,7 @@ end
 ---@param body table
 ---@param cb function
 function CustomGarageDelete(body, cb)
-  local resp = lib.callback.await("nex_garages:server:custom-garage-delete", false, body)
+  local resp = lib.callback.await("nexdev_garages:server:custom-garage-delete", false, body)
   cb(resp or { ok = false })
 end
 

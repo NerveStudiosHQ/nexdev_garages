@@ -5,7 +5,7 @@
 local pendingImpoundVehicle = nil
 
 -- Server verified job permissions and asks us to open the impound modal
-RegisterNetEvent("nex_garages:client:open-impound-modal", function(lots)
+RegisterNetEvent("nexdev_garages:client:open-impound-modal", function(lots)
   if Nex.Bridge.Client.IsPlayerDead() then
     return Nex.Bridge.Client.Notify(Locale.playerIsDead, "error")
   end
@@ -50,11 +50,11 @@ function ImpoundConfirmFromUi(body, cb)
   end
 
   -- Optional customisation hook, runs before the entity is deleted
-  TriggerEvent("nex_garages:client:ImpoundVehicle:config", vehicle)
+  TriggerEvent("nexdev_garages:client:ImpoundVehicle:config", vehicle)
 
   local stats = GetVehicleStatsForSave(vehicle)
 
-  local resp = lib.callback.await("nex_garages:server:impound-vehicle", false, {
+  local resp = lib.callback.await("nexdev_garages:server:impound-vehicle", false, {
     plate = body.plate,
     lot = body.lot,
     reason = body.reason or "",

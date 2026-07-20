@@ -76,7 +76,7 @@ function Nex.CanPlayerRenameVehicle(src, row)
   return resolveOwnership(src, row) == "personal"
 end
 
-lib.callback.register("nex_garages:server:get-vehicle-mileage", function(src, plate)
+lib.callback.register("nexdev_garages:server:get-vehicle-mileage", function(src, plate)
   local cfg = Nex.Config.Features and Nex.Config.Features.mileage
   if not cfg or cfg.enabled == false then return nil end
 
@@ -145,7 +145,7 @@ local function attachStates(rows, garageId, uniqueLocations, src)
   return rows
 end
 
-lib.callback.register("nex_garages:server:get-garage-vehicles", function(src, garageId)
+lib.callback.register("nexdev_garages:server:get-garage-vehicles", function(src, garageId)
   local allowed, garage = IsGarageAccessibleToPlayer(src, garageId)
   if not allowed or not garage then return { vehicles = {} } end
   if not Nex.Security.IsPlayerNearGarage(src, garage) then return { vehicles = {} } end
@@ -214,7 +214,7 @@ local function validateVehicleClassForGarage(src, garage, model)
   if type(model) == "string" and cfg.overrides and cfg.overrides[model:lower()] then
     classId = cfg.overrides[model:lower()]
   else
-    classId = lib.callback.await("nex_garages:client:get-speed-class", src, model)
+    classId = lib.callback.await("nexdev_garages:client:get-speed-class", src, model)
     -- Client may be cheated; if garage has a restrictive list, also compare
     -- against ResolveVehicleSpeedClass with nil maxFlat (fallback class).
     if not classId then
@@ -322,11 +322,11 @@ local function validateStore(src, plate, garageId, model, requireNearbyEntity)
   }
 end
 
-lib.callback.register("nex_garages:server:can-store-vehicle", function(src, plate, garageId, model)
+lib.callback.register("nexdev_garages:server:can-store-vehicle", function(src, plate, garageId, model)
   return validateStore(src, plate, garageId, model, true)
 end)
 
-lib.callback.register("nex_garages:server:store-vehicle", function(src, plate, garageId, stats)
+lib.callback.register("nexdev_garages:server:store-vehicle", function(src, plate, garageId, stats)
   local result = validateStore(src, plate, garageId, nil, true)
   if not result.ok then
     debugPrint("store-vehicle: validation failed", plate, result.notice)
@@ -387,7 +387,7 @@ end)
 -- Take out vehicle
 --
 
-lib.callback.register("nex_garages:server:takeout-vehicle", function(src, plate, garageId)
+lib.callback.register("nexdev_garages:server:takeout-vehicle", function(src, plate, garageId)
   local allowed, garage = IsGarageAccessibleToPlayer(src, garageId)
   if not allowed or not garage then
     return { ok = false, notice = Locale.actionNotAllowedError }
@@ -412,7 +412,7 @@ lib.callback.register("nex_garages:server:takeout-vehicle", function(src, plate,
   end
 
   -- Owner-side script hook may veto (registered client-side in config/hooks-client.lua)
-  local verified = lib.callback.await("nex_garages:client:takeout-vehicle-verification", src, plate, row, garageId)
+  local verified = lib.callback.await("nexdev_garages:client:takeout-vehicle-verification", src, plate, row, garageId)
   if verified == false then
     return { ok = false, notice = Locale.actionNotAllowedError }
   end
@@ -543,7 +543,7 @@ lib.callback.register("nex_garages:server:takeout-vehicle", function(src, plate,
 end)
 
 -- Client failed to spawn the vehicle: revert DB state + refund the server-tracked fee only
-RegisterNetEvent("nex_garages:server:takeout-failed", function(plate, garageId, _charged)
+RegisterNetEvent("nexdev_garages:server:takeout-failed", function(plate, garageId, _charged)
   local src = source
   plate = trimPlate(plate or "")
   local pending = Nex.Security.ConsumeTakeoutFailure(src, plate)
@@ -562,7 +562,7 @@ RegisterNetEvent("nex_garages:server:takeout-failed", function(plate, garageId, 
 end)
 
 -- Client finished spawning successfully — clear the pending refund ledger
-RegisterNetEvent("nex_garages:server:takeout-success", function(plate)
+RegisterNetEvent("nexdev_garages:server:takeout-success", function(plate)
   local src = source
   Nex.Security.CompleteTakeout(src, plate)
   Nex.Security.ClearSpawnAuth(src)
@@ -572,7 +572,7 @@ end)
 -- Track left-out vehicle
 --
 
-lib.callback.register("nex_garages:server:get-vehicle-coords", function(src, plate)
+lib.callback.register("nexdev_garages:server:get-vehicle-coords", function(src, plate)
   local row = Nex.DB.GetVehicleByPlate(plate)
   if not row then return false end
   if not resolveOwnership(src, row) then return false end
@@ -612,7 +612,7 @@ local function isPlayerNearby(src, targetSrc, radius)
   return #(GetEntityCoords(ped) - GetEntityCoords(targetPed)) <= radius
 end
 
-lib.callback.register("nex_garages:server:get-transfer-options", function(src, plate, currentGarageId)
+lib.callback.register("nexdev_garages:server:get-transfer-options", function(src, plate, currentGarageId)
   local options = { garages = {}, players = {} }
 
   local row = Nex.DB.GetVehicleByPlate(plate)
@@ -640,7 +640,7 @@ lib.callback.register("nex_garages:server:get-transfer-options", function(src, p
 
       if include and GarageUsesVehicleClasses(garage) then
         local model = Nex.Bridge.Server.GetModelColumn(row)
-        local classId = lib.callback.await("nex_garages:client:get-speed-class", src, model)
+        local classId = lib.callback.await("nexdev_garages:client:get-speed-class", src, model)
         include = GarageAllowsVehicleClass(garage, classId)
       end
 
@@ -662,7 +662,7 @@ lib.callback.register("nex_garages:server:get-transfer-options", function(src, p
 
           if include and GarageUsesVehicleClasses(target) then
             local model = Nex.Bridge.Server.GetModelColumn(row)
-            local classId = lib.callback.await("nex_garages:client:get-speed-class", src, model)
+            local classId = lib.callback.await("nexdev_garages:client:get-speed-class", src, model)
             include = GarageAllowsVehicleClass(target, classId)
           end
 
@@ -695,7 +695,7 @@ lib.callback.register("nex_garages:server:get-transfer-options", function(src, p
   return options
 end)
 
-lib.callback.register("nex_garages:server:transfer-garage", function(src, plate, toGarageId, currentGarageId)
+lib.callback.register("nexdev_garages:server:transfer-garage", function(src, plate, toGarageId, currentGarageId)
   if not Nex.Config.Transfers.betweenGarages then
     return { ok = false, notice = Locale.actionNotAllowedError }
   end
@@ -749,7 +749,7 @@ lib.callback.register("nex_garages:server:transfer-garage", function(src, plate,
   end
 
   -- Owner-side script hook may veto
-  local verified = lib.callback.await("nex_garages:client:transfer-garage-verification", src, currentGarageId, row.garage_id, toGarageId, plate)
+  local verified = lib.callback.await("nexdev_garages:client:transfer-garage-verification", src, currentGarageId, row.garage_id, toGarageId, plate)
   if verified == false then
     return { ok = false, notice = Locale.actionNotAllowedError }
   end
@@ -773,7 +773,7 @@ lib.callback.register("nex_garages:server:transfer-garage", function(src, plate,
   return { ok = true, notice = Locale.vehicleTransferSuccessGeneral }
 end)
 
-lib.callback.register("nex_garages:server:transfer-player", function(src, plate, targetId)
+lib.callback.register("nexdev_garages:server:transfer-player", function(src, plate, targetId)
   if not Nex.Config.Transfers.betweenPlayers then
     return { ok = false, notice = Locale.actionNotAllowedError }
   end
@@ -804,7 +804,7 @@ lib.callback.register("nex_garages:server:transfer-player", function(src, plate,
   end
 
   -- Owner-side script hook may veto
-  local verified = lib.callback.await("nex_garages:client:transfer-vehicle-verification", src, src, targetSrc, plate)
+  local verified = lib.callback.await("nexdev_garages:client:transfer-vehicle-verification", src, src, targetSrc, plate)
   if verified == false then
     return { ok = false, notice = Locale.actionNotAllowedError }
   end
@@ -814,7 +814,7 @@ lib.callback.register("nex_garages:server:transfer-player", function(src, plate,
 
   Nex.Audit.Log(src, "transfer_player", plate, nil, { target = targetIdentifier })
 
-  TriggerClientEvent("nex_garages:client:TransferVehicle:config", src, plate, targetSrc)
+  TriggerClientEvent("nexdev_garages:client:TransferVehicle:config", src, plate, targetSrc)
 
   local targetInfo = Nex.Bridge.Server.GetPlayerInfo(targetSrc)
   Nex.Bridge.Server.Notify(targetSrc, localeFormat(Locale.vehicleReceived, plate), "success")
@@ -828,7 +828,7 @@ lib.callback.register("nex_garages:server:transfer-player", function(src, plate,
   return { ok = true, notice = localeFormat(Locale.vehicleTransferSuccess, targetName) }
 end)
 
-lib.callback.register("nex_garages:server:rename-vehicle", function(src, plate, nickname)
+lib.callback.register("nexdev_garages:server:rename-vehicle", function(src, plate, nickname)
   plate = trimPlate(plate)
   if plate == "" then return { ok = false } end
 
@@ -873,7 +873,7 @@ end)
 -- Feature actions: pin, repair, share, sell
 --
 
-lib.callback.register("nex_garages:server:pin-vehicle", function(src, plate, pinned)
+lib.callback.register("nexdev_garages:server:pin-vehicle", function(src, plate, pinned)
   local cfg = Nex.Config.Features and Nex.Config.Features.pins
   if not cfg or cfg.enabled == false then
     return { ok = false, notice = Locale.actionNotAllowedError }
@@ -891,7 +891,7 @@ lib.callback.register("nex_garages:server:pin-vehicle", function(src, plate, pin
   return { ok = true, pinned = pinned == true }
 end)
 
-lib.callback.register("nex_garages:server:repair-vehicle", function(src, plate)
+lib.callback.register("nexdev_garages:server:repair-vehicle", function(src, plate)
   local cfg = Nex.Config.Features and Nex.Config.Features.repair
   if not cfg or cfg.enabled == false then
     return { ok = false, notice = Locale.actionNotAllowedError }
@@ -941,7 +941,7 @@ local function findOnlinePlayerByIdentifier(identifier)
   return nil, nil
 end
 
-lib.callback.register("nex_garages:server:get-share-options", function(src, plate)
+lib.callback.register("nexdev_garages:server:get-share-options", function(src, plate)
   local row = Nex.DB.GetVehicleByPlate(plate)
   if not row or resolveOwnership(src, row) ~= "personal" then
     return { players = {}, shared = {}, sharedPlayers = {}, canAdd = false }
@@ -991,7 +991,7 @@ lib.callback.register("nex_garages:server:get-share-options", function(src, plat
   }
 end)
 
-lib.callback.register("nex_garages:server:update-vehicle-share", function(src, plate, targetIdentifier, add)
+lib.callback.register("nexdev_garages:server:update-vehicle-share", function(src, plate, targetIdentifier, add)
   local cfg = Nex.Config.Features and Nex.Config.Features.sharedAccess
   if not cfg or cfg.enabled == false then
     return { ok = false, notice = Locale.actionNotAllowedError }
@@ -1105,7 +1105,7 @@ local function refundBuyerForSale(src, paid)
   if (paid.bank or 0) > 0 then Nex.Bridge.Server.PlayerAddMoney(src, paid.bank, "bank") end
 end
 
-lib.callback.register("nex_garages:server:sell-vehicle", function(src, plate, targetId, price)
+lib.callback.register("nexdev_garages:server:sell-vehicle", function(src, plate, targetId, price)
   local cfg = Nex.Config.Features and Nex.Config.Features.sellVehicle
   if not cfg or cfg.enabled == false then
     return { ok = false, notice = Locale.actionNotAllowedError }
@@ -1169,7 +1169,7 @@ lib.callback.register("nex_garages:server:sell-vehicle", function(src, plate, ta
   }
   pendingSellOffers[targetSrc] = offer
 
-  TriggerClientEvent("nex_garages:client:sell-offer", targetSrc, {
+  TriggerClientEvent("nexdev_garages:client:sell-offer", targetSrc, {
     sellerName = sellerName,
     vehicleName = (row.nickname and row.nickname ~= "" and row.nickname)
       or Nex.Bridge.Server.GetModelColumn(row) or plate,
@@ -1187,7 +1187,7 @@ lib.callback.register("nex_garages:server:sell-vehicle", function(src, plate, ta
   SetTimeout(timeoutSeconds * 1000, function()
     if pendingSellOffers[targetSrc] ~= offer then return end
     pendingSellOffers[targetSrc] = nil
-    TriggerClientEvent("nex_garages:client:sell-offer-ended", targetSrc)
+    TriggerClientEvent("nexdev_garages:client:sell-offer-ended", targetSrc)
     if Nex.Bridge.Server.GetPlayerIdentifier(src) then
       Nex.Bridge.Server.Notify(src, Locale.vehicleSellOfferExpired, "error")
     end
@@ -1199,7 +1199,7 @@ lib.callback.register("nex_garages:server:sell-vehicle", function(src, plate, ta
   return { ok = true, pending = true, notice = localeFormat(Locale.vehicleSellOfferSent, targetName) }
 end)
 
-lib.callback.register("nex_garages:server:sell-offer-respond", function(src, accept, paymentMethod)
+lib.callback.register("nexdev_garages:server:sell-offer-respond", function(src, accept, paymentMethod)
   local offer = pendingSellOffers[src]
   if not offer then return { ok = false } end
   pendingSellOffers[src] = nil
@@ -1324,7 +1324,7 @@ AddEventHandler("playerDropped", function()
   for buyerSrc, o in pairs(pendingSellOffers) do
     if o.sellerSrc == src then
       pendingSellOffers[buyerSrc] = nil
-      TriggerClientEvent("nex_garages:client:sell-offer-ended", buyerSrc)
+      TriggerClientEvent("nexdev_garages:client:sell-offer-ended", buyerSrc)
     end
   end
 end)

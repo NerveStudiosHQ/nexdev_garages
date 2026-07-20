@@ -3,7 +3,7 @@
 --
 
 -- Server verified permissions for the command and sends us the data
-RegisterNetEvent("nex_garages:client:open-private-garages", function(garages, players)
+RegisterNetEvent("nexdev_garages:client:open-private-garages", function(garages, players)
   OpenNui("nex:openPrivateGarages", {
     garages = garages or {},
     players = players or {}
@@ -30,7 +30,7 @@ function PrivGarageSave(body, isUpdate, cb)
     }
   end
 
-  local resp = lib.callback.await("nex_garages:server:priv-garage-save", false, {
+  local resp = lib.callback.await("nexdev_garages:server:priv-garage-save", false, {
     id = isUpdate and body.id or nil,
     name = body.name,
     type = body.type or "car",
@@ -47,6 +47,6 @@ end
 ---@param id number
 ---@param cb function
 function PrivGarageDelete(id, cb)
-  local resp = lib.callback.await("nex_garages:server:priv-garage-delete", false, id)
+  local resp = lib.callback.await("nexdev_garages:server:priv-garage-delete", false, id)
   cb(resp or { ok = false })
 end

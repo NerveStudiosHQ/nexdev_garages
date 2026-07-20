@@ -132,7 +132,7 @@ local function exitInterior()
   fadeOut()
 
   deleteDisplayVehicles()
-  lib.callback.await("nex_garages:server:exit-interior", false)
+  lib.callback.await("nexdev_garages:server:exit-interior", false)
 
   local garage = interior.garage
   if garage and garage.coords then
@@ -151,7 +151,7 @@ local function takeOutFromInterior(display)
   local garage = interior.garage
   local garageId = interior.garageId
 
-  local resp = lib.callback.await("nex_garages:server:takeout-vehicle", false, trimPlate(row.plate), garageId)
+  local resp = lib.callback.await("nexdev_garages:server:takeout-vehicle", false, trimPlate(row.plate), garageId)
   if not resp or not resp.ok then
     if resp and resp.notice then Nex.Bridge.Client.Notify(resp.notice, "error") end
     return
@@ -161,12 +161,12 @@ local function takeOutFromInterior(display)
 
   local spawned = SpawnOwnedVehicle(resp.row, garage.spawn, resp.origin or "personal")
   if not spawned then
-    TriggerServerEvent("nex_garages:server:takeout-failed", trimPlate(row.plate), garageId)
+    TriggerServerEvent("nexdev_garages:server:takeout-failed", trimPlate(row.plate), garageId)
     return Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
   end
 
-  TriggerServerEvent("nex_garages:server:takeout-success", trimPlate(row.plate))
-  TriggerEvent("nex_garages:client:TakeOutVehicle:config", spawned, resp.row, resp.origin or "personal")
+  TriggerServerEvent("nexdev_garages:server:takeout-success", trimPlate(row.plate))
+  TriggerEvent("nexdev_garages:client:TakeOutVehicle:config", spawned, resp.row, resp.origin or "personal")
 end
 
 -- Per-frame interaction loop while inside the interior
@@ -231,7 +231,7 @@ function EnterGarageInterior(garageId)
   local garage = garages[garageId]
   if not garage then return end
 
-  local resp = lib.callback.await("nex_garages:server:enter-interior", false, garageId)
+  local resp = lib.callback.await("nexdev_garages:server:enter-interior", false, garageId)
   if not resp or not resp.ok then return end
 
   interior.active = true

@@ -110,7 +110,7 @@ end
 -- Store vehicle
 --
 
-RegisterNetEvent("nex_garages:client:store-vehicle", function(garageId, _, _)
+RegisterNetEvent("nexdev_garages:client:store-vehicle", function(garageId, _, _)
   if storingVehicle then return end
 
   if Nex.Bridge.Client.IsPlayerDead() then
@@ -154,7 +154,7 @@ RegisterNetEvent("nex_garages:client:store-vehicle", function(garageId, _, _)
   local model = GetEntityArchetypeName(vehicle) or GetEntityModel(vehicle)
 
   -- Server decides whether this vehicle may be stored here (ownership, job/gang, type)
-  local check = lib.callback.await("nex_garages:server:can-store-vehicle", false, plate, garageId, model)
+  local check = lib.callback.await("nexdev_garages:server:can-store-vehicle", false, plate, garageId, model)
   if not check or not check.ok then
     return Nex.Bridge.Client.Notify(check and check.notice or Locale.vehicleStoreError, "error")
   end
@@ -176,7 +176,7 @@ RegisterNetEvent("nex_garages:client:store-vehicle", function(garageId, _, _)
   -- Optional server-owner customisation hook (config/hooks-client.lua): may veto the insert
   local allowed = true
   TriggerEvent(
-    "nex_garages:client:insert-vehicle-verification",
+    "nexdev_garages:client:insert-vehicle-verification",
     vehicle, plate, garageId, row, stats.props, stats.fuel, stats.body, stats.engine, stats.damage,
     function(result) allowed = result end
   )
@@ -194,7 +194,7 @@ RegisterNetEvent("nex_garages:client:store-vehicle", function(garageId, _, _)
     local useExitAnimation = (useAnimation and not useFade)
       or (not useAnimation and anim.exitAnimationWhenDisabled ~= false)
 
-    TriggerEvent("nex_garages:client:InsertVehicle:config", vehicle, row, origin)
+    TriggerEvent("nexdev_garages:client:InsertVehicle:config", vehicle, row, origin)
 
     if useAnimation and not runStorePresentation(vehicle) then
       storingVehicle = false
@@ -207,7 +207,7 @@ RegisterNetEvent("nex_garages:client:store-vehicle", function(garageId, _, _)
       return Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
     end
 
-    local success = lib.callback.await("nex_garages:server:store-vehicle", false, plate, garageId, {
+    local success = lib.callback.await("nexdev_garages:server:store-vehicle", false, plate, garageId, {
       props = stats.props,
       fuel = stats.fuel,
       engine = stats.engine,
@@ -256,7 +256,7 @@ function TakeOutVehicleFromUi(plate, cb)
   if not CurrentGarage then return cb({ ok = false }) end
 
   local garageId = CurrentGarage.id
-  local resp = lib.callback.await("nex_garages:server:takeout-vehicle", false, plate, garageId)
+  local resp = lib.callback.await("nexdev_garages:server:takeout-vehicle", false, plate, garageId)
 
   if not resp or not resp.ok then
     return cb({ ok = false, notice = resp and resp.notice or nil })
@@ -277,18 +277,18 @@ function TakeOutVehicleFromUi(plate, cb)
   local spawned = SpawnOwnedVehicle(resp.row, CurrentGarage.spawn, resp.origin or "personal")
   if not spawned then
     if useAnim and useFade then screenFadeIn(fadeMs) end
-    TriggerServerEvent("nex_garages:server:takeout-failed", plate, garageId)
+    TriggerServerEvent("nexdev_garages:server:takeout-failed", plate, garageId)
     return Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
   end
 
-  TriggerServerEvent("nex_garages:server:takeout-success", plate)
+  TriggerServerEvent("nexdev_garages:server:takeout-success", plate)
 
   if useAnim and useFade then
     Wait(150)
     screenFadeIn(fadeMs)
   end
 
-  TriggerEvent("nex_garages:client:TakeOutVehicle:config", spawned, resp.row, resp.origin or "personal")
+  TriggerEvent("nexdev_garages:client:TakeOutVehicle:config", spawned, resp.row, resp.origin or "personal")
 end
 
 --
@@ -311,7 +311,7 @@ end
 ---@param plate string
 ---@return boolean tracked
 function TrackVehicleBlip(plate)
-  local coords = lib.callback.await("nex_garages:server:get-vehicle-coords", false, plate)
+  local coords = lib.callback.await("nexdev_garages:server:get-vehicle-coords", false, plate)
   if not coords then
     Nex.Bridge.Client.Notify(Locale.vehicleNotInGarage, "error")
     return false
@@ -354,7 +354,7 @@ function TrackVehicleBlip(plate)
 
           -- Same ownership-validated lookup as the initial fix; the server
           -- resolves the entity no matter who is driving or how far away
-          local c = lib.callback.await("nex_garages:server:get-vehicle-coords", false, plate)
+          local c = lib.callback.await("nexdev_garages:server:get-vehicle-coords", false, plate)
           if token ~= trackToken then return end
 
           if not c then
@@ -390,7 +390,7 @@ function TrackVehicle(plate)
   end
 end
 
-RegisterNetEvent("nex_garages:client:track-vehicle", function(plate)
+RegisterNetEvent("nexdev_garages:client:track-vehicle", function(plate)
   TrackVehicle(plate)
 end)
 
@@ -405,7 +405,7 @@ end)
 function SpawnJobVehicleFromUi(index, livery, extras, cb)
   if not CurrentGarage then return cb({ ok = false }) end
 
-  local entry = lib.callback.await("nex_garages:server:get-job-spawner-entry", false, CurrentGarage.id, index)
+  local entry = lib.callback.await("nexdev_garages:server:get-job-spawner-entry", false, CurrentGarage.id, index)
   if not entry then
     return cb({ ok = false, notice = Locale.actionNotAllowedError })
   end
@@ -418,5 +418,5 @@ function SpawnJobVehicleFromUi(index, livery, extras, cb)
     return Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
   end
 
-  TriggerEvent("nex_garages:client:TakeOutVehicle:config", vehicle, entry, "job")
+  TriggerEvent("nexdev_garages:client:TakeOutVehicle:config", vehicle, entry, "job")
 end

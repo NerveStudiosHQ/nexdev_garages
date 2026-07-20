@@ -2,7 +2,7 @@
 -- NEX Garages — impound: lot views, police impound command, release/return handling.
 --
 
-lib.callback.register("nex_garages:server:get-impound-vehicles", function(src, garageId)
+lib.callback.register("nexdev_garages:server:get-impound-vehicles", function(src, garageId)
   local garage = GetGarage(garageId)
   if not garage or garage.garageType ~= "impound" then
     return { vehicles = {}, whitelisted = false }
@@ -53,7 +53,7 @@ RegisterCommand(Nex.Config.Impound.command or "impound", function(source)
   end
 
   table.sort(lots)
-  TriggerClientEvent("nex_garages:client:open-impound-modal", src, lots)
+  TriggerClientEvent("nexdev_garages:client:open-impound-modal", src, lots)
 end, false)
 
 ---@param timeHours number
@@ -67,7 +67,7 @@ local function clampImpoundHours(timeHours)
   return 0
 end
 
-lib.callback.register("nex_garages:server:impound-vehicle", function(src, data)
+lib.callback.register("nexdev_garages:server:impound-vehicle", function(src, data)
   if type(data) ~= "table" then
     return { ok = false, notice = Locale.actionNotAllowedError }
   end
@@ -142,7 +142,7 @@ lib.callback.register("nex_garages:server:impound-vehicle", function(src, data)
 end)
 
 -- Police action at an impound lot: send the vehicle back to its owner's garage
-lib.callback.register("nex_garages:server:impound-return-to-owner", function(src, plate, garageId)
+lib.callback.register("nexdev_garages:server:impound-return-to-owner", function(src, plate, garageId)
   local garage = GetGarage(garageId)
   if not garage or garage.garageType ~= "impound" or not IsImpoundWhitelisted(src, garage) then
     return { ok = false, notice = Locale.commandPermissionsError }

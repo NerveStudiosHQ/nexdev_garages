@@ -1,4 +1,4 @@
-# nex_garages NUI Contract (rebuilt)
+# nexdev_garages NUI Contract (rebuilt)
 
 Single source of truth between `core/client/app.lua` and the React app.
 

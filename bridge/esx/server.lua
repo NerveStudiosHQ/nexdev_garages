@@ -3,7 +3,7 @@
 --
 
 if (Nex.Config.Framework == "auto" and GetResourceState("es_extended") == "started") or Nex.Config.Framework == "ESX" then
-  RegisterNetEvent("nex_garages:server:set-vehicle-owned", function(vehicleProps)
+  RegisterNetEvent("nexdev_garages:server:set-vehicle-owned", function(vehicleProps)
     local src = source
 
     if not Nex.Bridge.Server.IsAdmin(src) then
@@ -20,6 +20,6 @@ if (Nex.Config.Framework == "auto" and GetResourceState("es_extended") == "start
   end)
 
   ESX.RegisterCommand("admincar", "admin", function(xPlayer)
-    TriggerClientEvent("nex_garages:client:set-vehicle-owned", xPlayer.source)
+    TriggerClientEvent("nexdev_garages:client:set-vehicle-owned", xPlayer.source)
   end, false)
 end

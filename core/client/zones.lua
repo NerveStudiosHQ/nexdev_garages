@@ -19,7 +19,7 @@ local vehicleParkTarget = { garageId = nil, vehicle = nil }
 
 function getAvailableGarageLocations()
   if not locationCache then
-    locationCache = lib.callback.await("nex_garages:server:get-available-garage-locations", false)
+    locationCache = lib.callback.await("nexdev_garages:server:get-available-garage-locations", false)
   end
   return locationCache or {}
 end
@@ -115,9 +115,9 @@ local function onZoneTick(garageId, garage)
 
   local trigger = function()
     if drivingVehicle then
-      TriggerEvent("nex_garages:client:store-vehicle", garageId, garage.type, false)
+      TriggerEvent("nexdev_garages:client:store-vehicle", garageId, garage.type, false)
     else
-      TriggerEvent("nex_garages:client:open-garage", garageId, garage.type, false)
+      TriggerEvent("nexdev_garages:client:open-garage", garageId, garage.type, false)
     end
   end
 
@@ -229,8 +229,8 @@ local function rebuild()
   end
 end
 
-RegisterNetEvent("nex_garages:client:update-blips-text-uis", function()
-  locationCache = lib.callback.await("nex_garages:server:get-available-garage-locations", false)
+RegisterNetEvent("nexdev_garages:client:update-blips-text-uis", function()
+  locationCache = lib.callback.await("nexdev_garages:server:get-available-garage-locations", false)
   rebuild()
 end)
 

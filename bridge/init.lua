@@ -59,7 +59,7 @@ end
 
 local framework = resolveFramework()
 if not framework then
-  error("[nex_garages] Set Nex.Config.Framework to \"QBCore\", \"Qbox\" or \"ESX\"!")
+  error("[nexdev_garages] Set Nex.Config.Framework to \"QBCore\", \"Qbox\" or \"ESX\"!")
 end
 
 if framework.setup then framework.setup() end

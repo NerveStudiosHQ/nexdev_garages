@@ -4,7 +4,7 @@
 
 if (Nex.Config.Framework == "auto" and GetResourceState("qb-core") == "started") or Nex.Config.Framework == "QBCore" then
   -- qb-phone garage app
-  QBCore.Functions.CreateCallback("nex_garages:server:GetVehiclesPhone", function(source, cb)
+  QBCore.Functions.CreateCallback("nexdev_garages:server:GetVehiclesPhone", function(source, cb)
     local Player = QBCore.Functions.GetPlayer(source)
 
     local vehicles = MySQL.query.await(

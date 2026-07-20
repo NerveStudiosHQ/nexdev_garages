@@ -67,14 +67,14 @@ exports("TrackVehicle", function(src, plate)
     return false
   end
 
-  TriggerClientEvent("nex_garages:client:track-vehicle", src, plate)
+  TriggerClientEvent("nexdev_garages:client:track-vehicle", src, plate)
   return true
 end)
 
-AddEventHandler("nex_garages:phone:getVehicles", function(src, cb)
+AddEventHandler("nexdev_garages:phone:getVehicles", function(src, cb)
   if cb then cb(getPlayerVehiclesExport(src)) end
 end)
 
-AddEventHandler("nex_garages:phone:getVehicle", function(src, plate, cb)
+AddEventHandler("nexdev_garages:phone:getVehicle", function(src, plate, cb)
   if cb then cb(getVehicleExport(src, plate)) end
 end)

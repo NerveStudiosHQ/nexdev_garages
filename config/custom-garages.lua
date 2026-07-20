@@ -6,8 +6,8 @@ Nex.Config.CustomGarages = {
   command = "garagesadmin",
   allowedGroups = { "god", "admin", "mod" }, -- ACE permission names (Qbox: add_ace group.admin admin allow)
   -- Staff ACE used by IsAdmin for /garagelog, /vplate, /dvdb, etc.
-  -- Prefer dedicated `nex_garages.admin`; `command` remains a fallback.
-  adminAce = "nex_garages.admin",
+  -- Prefer dedicated `nexdev_garages.admin`; `command` remains a fallback.
+  adminAce = "nexdev_garages.admin",
   jobRestriction = {}, -- optional: jobs that can also use the command
   showBlips = true,
   hideMarkers = true,

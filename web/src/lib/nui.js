@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react"
 
 export const isBrowser = typeof window.GetParentResourceName !== "function"
 
-const resourceName = isBrowser ? "nex_garages" : window.GetParentResourceName()
+const resourceName = isBrowser ? "nexdev_garages" : window.GetParentResourceName()
 
 /** POST a NUI callback to the client script. Resolves with the JSON response. */
 export async function fetchNui(event, data = {}, mockResponse = {}) {

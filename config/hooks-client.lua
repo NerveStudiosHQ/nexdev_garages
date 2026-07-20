@@ -6,25 +6,25 @@
 ---@param vehicle integer Vehicle entity
 ---@param vehicleDbData table Vehicle row from the database
 ---@param type "personal" | "job" | "gang"
-RegisterNetEvent("nex_garages:client:InsertVehicle:config", function(vehicle, vehicleDbData, type)
+RegisterNetEvent("nexdev_garages:client:InsertVehicle:config", function(vehicle, vehicleDbData, type)
   -- Runs when the player stores their vehicle (after all ownership checks pass)
 end)
 
 ---@param vehicle integer Vehicle entity
-RegisterNetEvent("nex_garages:client:ImpoundVehicle:config", function(vehicle)
+RegisterNetEvent("nexdev_garages:client:ImpoundVehicle:config", function(vehicle)
   -- Runs just before the vehicle is marked impounded and the entity is deleted
 end)
 
 ---@param vehicle integer Vehicle entity
 ---@param vehicleDbData table Vehicle row from the database
 ---@param type "personal" | "job" | "gang"
-RegisterNetEvent("nex_garages:client:TakeOutVehicle:config", function(vehicle, vehicleDbData, type)
+RegisterNetEvent("nexdev_garages:client:TakeOutVehicle:config", function(vehicle, vehicleDbData, type)
   -- Runs after a vehicle has been taken out of a garage
 end)
 
 ---@param plate string
 ---@param newOwnerPlayerId integer
-RegisterNetEvent("nex_garages:client:TransferVehicle:config", function(plate, newOwnerPlayerId)
+RegisterNetEvent("nexdev_garages:client:TransferVehicle:config", function(plate, newOwnerPlayerId)
   -- Runs when a vehicle is transferred to another player
 end)
 
@@ -38,7 +38,7 @@ end)
 ---@param body integer Body health
 ---@param engine integer Engine health
 ---@param damageModel table Damage model
-RegisterNetEvent("nex_garages:client:insert-vehicle-verification", function(vehicle, plate, garageId, vehicleDbData, props, fuel, body, engine, damageModel, cb)
+RegisterNetEvent("nexdev_garages:client:insert-vehicle-verification", function(vehicle, plate, garageId, vehicleDbData, props, fuel, body, engine, damageModel, cb)
   cb(true)
 end)
 
@@ -46,13 +46,13 @@ end)
 ---@param plate string
 ---@param vehicleDbData table Vehicle row from the database
 ---@param garageId string
-lib.callback.register("nex_garages:client:takeout-vehicle-verification", function(plate, vehicleDbData, garageId)
+lib.callback.register("nexdev_garages:client:takeout-vehicle-verification", function(plate, vehicleDbData, garageId)
   return true
 end)
 
 -- Fired when the cinematic garage browser opens/closes (visible = true restores HUD)
 ---@param visible boolean
-RegisterNetEvent("nex_garages:client:cinematic-hud", function(visible)
+RegisterNetEvent("nexdev_garages:client:cinematic-hud", function(visible)
   -- Hook point for custom HUD resources, e.g. exports["my-hud"]:SetVisible(visible)
 end)
 
@@ -61,7 +61,7 @@ end)
 ---@param toPlayerSrc integer
 ---@param plate string
 ---@return boolean allowTransfer
-lib.callback.register("nex_garages:client:transfer-vehicle-verification", function(fromPlayerSrc, toPlayerSrc, plate)
+lib.callback.register("nexdev_garages:client:transfer-vehicle-verification", function(fromPlayerSrc, toPlayerSrc, plate)
   return true
 end)
 
@@ -71,6 +71,6 @@ end)
 ---@param toGarageId string
 ---@param plate string
 ---@return boolean allowTransfer
-lib.callback.register("nex_garages:client:transfer-garage-verification", function(currentGarageId, fromGarageId, toGarageId, plate)
+lib.callback.register("nexdev_garages:client:transfer-garage-verification", function(currentGarageId, fromGarageId, toGarageId, plate)
   return true
 end)

@@ -28,7 +28,7 @@ function Nex.Audit.Log(src, action, plate, garageId, detail)
   if type(detail) == "table" then detailText = json.encode(detail) end
 
   MySQL.insert.await(
-    [[INSERT INTO nex_garage_logs (created_at, action, plate, actor_identifier, actor_name, garage_id, detail)
+    [[INSERT INTO nexdev_garage_logs (created_at, action, plate, actor_identifier, actor_name, garage_id, detail)
       VALUES (?, ?, ?, ?, ?, ?, ?)]],
     { os.time(), action, plate, actorId, actorName, garageId or "", detailText or "" }
   )
@@ -45,27 +45,27 @@ function Nex.Audit.FetchRecent(plate, action)
 
   if plate and action then
     return MySQL.query.await(
-      "SELECT * FROM nex_garage_logs WHERE plate = ? AND action = ? ORDER BY id DESC LIMIT ?",
+      "SELECT * FROM nexdev_garage_logs WHERE plate = ? AND action = ? ORDER BY id DESC LIMIT ?",
       { plate, action, limit }
     ) or {}
   end
 
   if plate then
     return MySQL.query.await(
-      "SELECT * FROM nex_garage_logs WHERE plate = ? ORDER BY id DESC LIMIT ?",
+      "SELECT * FROM nexdev_garage_logs WHERE plate = ? ORDER BY id DESC LIMIT ?",
       { plate, limit }
     ) or {}
   end
 
   if action then
     return MySQL.query.await(
-      "SELECT * FROM nex_garage_logs WHERE action = ? ORDER BY id DESC LIMIT ?",
+      "SELECT * FROM nexdev_garage_logs WHERE action = ? ORDER BY id DESC LIMIT ?",
       { action, limit }
     ) or {}
   end
 
   return MySQL.query.await(
-    "SELECT * FROM nex_garage_logs ORDER BY id DESC LIMIT ?",
+    "SELECT * FROM nexdev_garage_logs ORDER BY id DESC LIMIT ?",
     { limit }
   ) or {}
 end
@@ -162,7 +162,7 @@ function Nex.Audit.BuildUiPayload(plate, action)
   }
 end
 
-lib.callback.register("nex_garages:server:get-audit-log", function(src, plate, action)
+lib.callback.register("nexdev_garages:server:get-audit-log", function(src, plate, action)
   if not Nex.Bridge.Server.IsAdmin(src) then
     return { ok = false, notice = Locale.commandPermissionsError }
   end
@@ -192,5 +192,5 @@ RegisterCommand((Nex.Config.Features and Nex.Config.Features.audit and Nex.Confi
   end
 
   local plate = args[1] and trimPlate(table.concat(args, " ")) or nil
-  TriggerClientEvent("nex_garages:client:open-audit-log", src, Nex.Audit.BuildUiPayload(plate, nil))
+  TriggerClientEvent("nexdev_garages:client:open-audit-log", src, Nex.Audit.BuildUiPayload(plate, nil))
 end, false)

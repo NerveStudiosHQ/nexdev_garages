@@ -2,10 +2,10 @@ fx_version "cerulean"
 game "gta5"
 lua54 "yes"
 
-name "nex_garages"
+name "nexdev_garages"
 author "NEX.dev (donk & 6disr)"
-description "NEX Garages — garage & impound system for QBCore / Qbox / ESX"
-version "1.0.3"
+description "Garage & impound system for QBCore / Qbox / ESX"
+version "1.0.0"
 
 shared_scripts {
   "@ox_lib/init.lua",

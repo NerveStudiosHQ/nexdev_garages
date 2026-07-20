@@ -137,14 +137,14 @@ local function stopHudHide()
 
   Nex.Bridge.Client.SetHudVisible(true)
   DisplayRadar(true)
-  TriggerEvent("nex_garages:client:cinematic-hud", true)
+  TriggerEvent("nexdev_garages:client:cinematic-hud", true)
 end
 
 local function startHudHide()
   if cinematicConfig().hideHud == false then return end
 
   Nex.Bridge.Client.SetHudVisible(false)
-  TriggerEvent("nex_garages:client:cinematic-hud", false)
+  TriggerEvent("nexdev_garages:client:cinematic-hud", false)
 
   if hudHideLoop then return end
   hudHideLoop = true
@@ -184,13 +184,13 @@ local usingPrivateBucket = false
 
 local function enterPrivateBucket()
   if cinematicConfig().privateBucket == false then return end
-  usingPrivateBucket = lib.callback.await("nex_garages:server:cinematic-enter-bucket", false) == true
+  usingPrivateBucket = lib.callback.await("nexdev_garages:server:cinematic-enter-bucket", false) == true
 end
 
 local function exitPrivateBucket()
   if not usingPrivateBucket then return end
   usingPrivateBucket = false
-  lib.callback.await("nex_garages:server:cinematic-exit-bucket", false)
+  lib.callback.await("nexdev_garages:server:cinematic-exit-bucket", false)
 end
 
 -- One panel sweeping across the whole screen; used on the way in AND out.
@@ -491,7 +491,7 @@ local function confirmTakeout()
   -- at confirm time (another player may have parked on the preview point)
   local points = spawnCandidates or spawnPoint
 
-  local resp = lib.callback.await("nex_garages:server:takeout-vehicle", false, entry.ui.plate, garageId)
+  local resp = lib.callback.await("nexdev_garages:server:takeout-vehicle", false, entry.ui.plate, garageId)
   if not resp or not resp.ok then
     if resp and resp.notice then Nex.Bridge.Client.Notify(resp.notice, "error") end
     busy = false
@@ -511,11 +511,11 @@ local function confirmTakeout()
 
   local spawned = SpawnOwnedVehicle(resp.row, points, resp.origin or "personal")
   if not spawned then
-    TriggerServerEvent("nex_garages:server:takeout-failed", entry.ui.plate, garageId)
+    TriggerServerEvent("nexdev_garages:server:takeout-failed", entry.ui.plate, garageId)
     return Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
   end
 
-  TriggerServerEvent("nex_garages:server:takeout-success", entry.ui.plate)
+  TriggerServerEvent("nexdev_garages:server:takeout-success", entry.ui.plate)
 
   -- Belt and braces: assert a clean driver-seat state with the instant
   -- native (no task involved) and re-assert the engine
@@ -528,7 +528,7 @@ local function confirmTakeout()
     SetVehicleEngineOn(spawned, true, true, false)
   end
 
-  TriggerEvent("nex_garages:client:TakeOutVehicle:config", spawned, resp.row, resp.origin or "personal")
+  TriggerEvent("nexdev_garages:client:TakeOutVehicle:config", spawned, resp.row, resp.origin or "personal")
 end
 
 --
@@ -621,7 +621,7 @@ end
 local function refreshList()
   if not active then return end
 
-  local result = lib.callback.await("nex_garages:server:get-garage-vehicles", false, currentGarageId)
+  local result = lib.callback.await("nexdev_garages:server:get-garage-vehicles", false, currentGarageId)
   local entries = buildEntries(result and result.vehicles or {})
 
   if #entries == 0 then
@@ -673,7 +673,7 @@ local function runAction()
 
   if item.id == "pin" then
     busy = true
-    local resp = lib.callback.await("nex_garages:server:pin-vehicle", false, entry.ui.plate, not entry.ui.pinned)
+    local resp = lib.callback.await("nexdev_garages:server:pin-vehicle", false, entry.ui.plate, not entry.ui.pinned)
     busy = false
     if resp and resp.ok then
       entry.ui.pinned = resp.pinned == true
@@ -685,7 +685,7 @@ local function runAction()
     end
   elseif item.id == "repair" then
     busy = true
-    local resp = lib.callback.await("nex_garages:server:repair-vehicle", false, entry.ui.plate)
+    local resp = lib.callback.await("nexdev_garages:server:repair-vehicle", false, entry.ui.plate)
     busy = false
     if resp and resp.notice then
       Nex.Bridge.Client.Notify(resp.notice, resp.ok and "success" or "error")

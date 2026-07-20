@@ -6,12 +6,12 @@
 CreateThread(function()
   if not Nex.Config.AutoRunSQL then return end
 
-  local file = Nex.Config.Framework == "ESX" and "install/esx/schema-esx.sql" or "install/qb-qbx/schema-qb.sql"
+  local file = Nex.Config.Framework == "ESX" and "install/esx/schema-esx.sql" or "install/qb/schema-qb.sql"
   local sql = LoadResourceFile(GetCurrentResourceName(), file)
   local featuresSql = LoadResourceFile(GetCurrentResourceName(), "install/schema-features.sql") or ""
 
   if not sql then
-    print(("^1[nex_garages] Could not load %s — run the SQL manually.^0"):format(file))
+    print(("^1[nexdev_garages] Could not load %s — run the SQL manually.^0"):format(file))
     return
   end
 
@@ -40,8 +40,8 @@ CreateThread(function()
   end
 
   if failed > 0 then
-    print(("^3[nex_garages] SQL setup: %d statements ok, %d failed (may already exist — enable Nex.Config.Debug for details)^0"):format(ran, failed))
+    print(("^3[nexdev_garages] SQL setup: %d statements ok, %d failed (may already exist — enable Nex.Config.Debug for details)^0"):format(ran, failed))
   else
-    print(("^2[nex_garages] SQL setup complete (%d statements)^0"):format(ran))
+    print(("^2[nexdev_garages] SQL setup complete (%d statements)^0"):format(ran))
   end
 end)

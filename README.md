@@ -1,4 +1,4 @@
-# nex_garages
+# nexdev_garages
 
 A multi-framework garage & impound system for FiveM with a modern React +
 Tailwind UI. Personal, job, gang, impound and private garages for cars, boats
@@ -21,9 +21,9 @@ running framework — no flag to flip.
 ## Installation
 
 1. Download the resource from your [Cfx.re Portal](https://portal.cfx.re/assets/granted-assets)
-   granted assets and drop the `nex_garages` folder into your `resources/` directory.
-2. Add `ensure nex_garages` to your `server.cfg`.
-3. Make sure `ox_lib` and `oxmysql` start **before** `nex_garages`.
+   granted assets and drop the `nexdev_garages` folder into your `resources/` directory.
+2. Add `ensure nexdev_garages` to your `server.cfg`.
+3. Make sure `ox_lib` and `oxmysql` start **before** `nexdev_garages`.
 4. Restart the server.
 
 The SQL schema installs itself on first start (`AutoRunSQL = true` in
@@ -110,22 +110,22 @@ Webhook logging is configured through `server.cfg` convars — no file editing
 needed. Add the categories you want and restart:
 
 ```cfg
-set nex_garages_webhook_store_takeout   "https://discord.com/api/webhooks/..."
-set nex_garages_webhook_player_transfer "https://discord.com/api/webhooks/..."
-set nex_garages_webhook_garage_transfer "https://discord.com/api/webhooks/..."
-set nex_garages_webhook_impound         "https://discord.com/api/webhooks/..."
-set nex_garages_webhook_private_garages "https://discord.com/api/webhooks/..."
-set nex_garages_webhook_custom_garages  "https://discord.com/api/webhooks/..."
+set nexdev_garages_webhook_store_takeout   "https://discord.com/api/webhooks/..."
+set nexdev_garages_webhook_player_transfer "https://discord.com/api/webhooks/..."
+set nexdev_garages_webhook_garage_transfer "https://discord.com/api/webhooks/..."
+set nexdev_garages_webhook_impound         "https://discord.com/api/webhooks/..."
+set nexdev_garages_webhook_private_garages "https://discord.com/api/webhooks/..."
+set nexdev_garages_webhook_custom_garages  "https://discord.com/api/webhooks/..."
 ```
 
 | Convar | Logs |
 |---|---|
-| `nex_garages_webhook_store_takeout` | Vehicles stored and taken out |
-| `nex_garages_webhook_player_transfer` | Vehicles transferred / sold to other players |
-| `nex_garages_webhook_garage_transfer` | Vehicles moved between garages |
-| `nex_garages_webhook_impound` | Impounds, releases and returns to owner |
-| `nex_garages_webhook_private_garages` | Private garage management |
-| `nex_garages_webhook_custom_garages` | In-game garage editor changes |
+| `nexdev_garages_webhook_store_takeout` | Vehicles stored and taken out |
+| `nexdev_garages_webhook_player_transfer` | Vehicles transferred / sold to other players |
+| `nexdev_garages_webhook_garage_transfer` | Vehicles moved between garages |
+| `nexdev_garages_webhook_impound` | Impounds, releases and returns to owner |
+| `nexdev_garages_webhook_private_garages` | Private garage management |
+| `nexdev_garages_webhook_custom_garages` | In-game garage editor changes |
 
 Leave a convar unset to disable that category. Use `set` (not `setr`) so the
 URLs never reach clients.

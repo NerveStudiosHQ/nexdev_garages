@@ -148,7 +148,7 @@ function Nex.Features.IsPinned(identifier, plate)
   if not cfg or cfg.enabled == false then return false end
 
   local found = MySQL.scalar.await(
-    "SELECT 1 FROM nex_vehicle_pins WHERE identifier = ? AND plate = ? LIMIT 1",
+    "SELECT 1 FROM nexdev_vehicle_pins WHERE identifier = ? AND plate = ? LIMIT 1",
     { identifier, trimPlate(plate) }
   )
   return found ~= nil
@@ -161,12 +161,12 @@ function Nex.Features.SetPinned(identifier, plate, pinned)
   plate = trimPlate(plate)
   if pinned then
     MySQL.insert.await(
-      "INSERT IGNORE INTO nex_vehicle_pins (identifier, plate) VALUES (?, ?)",
+      "INSERT IGNORE INTO nexdev_vehicle_pins (identifier, plate) VALUES (?, ?)",
       { identifier, plate }
     )
   else
     MySQL.update.await(
-      "DELETE FROM nex_vehicle_pins WHERE identifier = ? AND plate = ?",
+      "DELETE FROM nexdev_vehicle_pins WHERE identifier = ? AND plate = ?",
       { identifier, plate }
     )
   end

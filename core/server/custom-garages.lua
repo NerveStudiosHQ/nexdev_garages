@@ -49,7 +49,7 @@ end
 
 function LoadCustomGarages()
   Nex.CustomGarages = {}
-  local rows = MySQL.query.await("SELECT * FROM nex_custom_garages") or {}
+  local rows = MySQL.query.await("SELECT * FROM nexdev_custom_garages") or {}
   for _, row in ipairs(rows) do
     Nex.CustomGarages[row.id] = customGarageFromRow(row)
   end
@@ -334,10 +334,10 @@ RegisterCommand(Nex.Config.CustomGarages.command or Nex.Config.Commands.manageGa
     return Nex.Bridge.Server.Notify(src, Locale.commandPermissionsError, "error")
   end
 
-  TriggerClientEvent("nex_garages:client:open-custom-garages", src, allGaragesForAdmin(), jobsPayload(), gangsPayload(), vehicleClassesPayload())
+  TriggerClientEvent("nexdev_garages:client:open-custom-garages", src, allGaragesForAdmin(), jobsPayload(), gangsPayload(), vehicleClassesPayload())
 end, false)
 
-lib.callback.register("nex_garages:server:custom-garage-save", function(src, data)
+lib.callback.register("nexdev_garages:server:custom-garage-save", function(src, data)
   if not canManageCustomGarages(src) then
     return { ok = false, notice = Locale.commandPermissionsError }
   end
@@ -397,7 +397,7 @@ lib.callback.register("nex_garages:server:custom-garage-save", function(src, dat
     oldName = existing.name
 
     MySQL.update.await(
-      [[UPDATE nex_custom_garages
+      [[UPDATE nexdev_custom_garages
         SET name = ?, garage_type = ?, vehicle_type = ?, cx = ?, cy = ?, cz = ?,
             sx = ?, sy = ?, sz = ?, sh = ?, distance = ?, restrictions = ?, vehicle_classes = ?,
             show_blip = ?, hide_markers = ?, blip_id = ?, blip_color = ?, blip_scale = ?,
@@ -416,7 +416,7 @@ lib.callback.register("nex_garages:server:custom-garage-save", function(src, dat
     )
   else
     MySQL.insert.await(
-      [[INSERT INTO nex_custom_garages
+      [[INSERT INTO nexdev_custom_garages
         (name, garage_type, vehicle_type, cx, cy, cz, sx, sy, sz, sh, distance, restrictions, vehicle_classes, show_blip, hide_markers, blip_id, blip_color, blip_scale, max_vehicles, store_fee, disabled)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)]],
       {
@@ -443,7 +443,7 @@ lib.callback.register("nex_garages:server:custom-garage-save", function(src, dat
 
   LoadCustomGarages()
   ReloadGarageRegistry()
-  TriggerClientEvent("nex_garages:client:update-blips-text-uis", -1)
+  TriggerClientEvent("nexdev_garages:client:update-blips-text-uis", -1)
 
   sendWebhook(src, Nex.Webhooks.CustomGarages, existingId and "Garage Updated" or "Garage Created", "success", {
     { key = "Name", value = name },
@@ -454,7 +454,7 @@ lib.callback.register("nex_garages:server:custom-garage-save", function(src, dat
   return { ok = true, garages = allGaragesForAdmin() }
 end)
 
-lib.callback.register("nex_garages:server:custom-garage-delete", function(src, data)
+lib.callback.register("nexdev_garages:server:custom-garage-delete", function(src, data)
   if not canManageCustomGarages(src) then
     return { ok = false, notice = Locale.commandPermissionsError }
   end
@@ -471,10 +471,10 @@ lib.callback.register("nex_garages:server:custom-garage-delete", function(src, d
     end
 
     if existing then
-      MySQL.update.await("UPDATE nex_custom_garages SET disabled = 1 WHERE id = ?", { existing.id })
+      MySQL.update.await("UPDATE nexdev_custom_garages SET disabled = 1 WHERE id = ?", { existing.id })
     else
       MySQL.insert.await(
-        [[INSERT INTO nex_custom_garages
+        [[INSERT INTO nexdev_custom_garages
           (name, garage_type, vehicle_type, cx, cy, cz, sx, sy, sz, sh, distance, restrictions, show_blip, hide_markers, blip_id, blip_color, blip_scale, disabled)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)]],
         {
@@ -490,7 +490,7 @@ lib.callback.register("nex_garages:server:custom-garage-delete", function(src, d
 
     LoadCustomGarages()
     ReloadGarageRegistry()
-    TriggerClientEvent("nex_garages:client:update-blips-text-uis", -1)
+    TriggerClientEvent("nexdev_garages:client:update-blips-text-uis", -1)
 
     sendWebhook(src, Nex.Webhooks.CustomGarages, "Config Garage Hidden", "danger", {
       { key = "Name", value = configEntry.name }
@@ -502,11 +502,11 @@ lib.callback.register("nex_garages:server:custom-garage-delete", function(src, d
   local garage = data.id and Nex.CustomGarages[tonumber(data.id)]
   if not garage then return { ok = false } end
 
-  MySQL.update.await("DELETE FROM nex_custom_garages WHERE id = ?", { garage.id })
+  MySQL.update.await("DELETE FROM nexdev_custom_garages WHERE id = ?", { garage.id })
 
   LoadCustomGarages()
   ReloadGarageRegistry()
-  TriggerClientEvent("nex_garages:client:update-blips-text-uis", -1)
+  TriggerClientEvent("nexdev_garages:client:update-blips-text-uis", -1)
 
   sendWebhook(src, Nex.Webhooks.CustomGarages, data.restore and "Garage Restored" or "Garage Deleted", "danger", {
     { key = "Name", value = garage.name }
@@ -551,7 +551,7 @@ local function writeCustomGarageExportFile(exportList)
   return false, relPath
 end
 
-lib.callback.register("nex_garages:server:custom-garage-export", function(src)
+lib.callback.register("nexdev_garages:server:custom-garage-export", function(src)
   if not canManageCustomGarages(src) then
     return { ok = false, notice = Locale.commandPermissionsError }
   end
@@ -592,7 +592,7 @@ lib.callback.register("nex_garages:server:custom-garage-export", function(src)
   }
 end)
 
-lib.callback.register("nex_garages:server:custom-garage-import", function(src, payload)
+lib.callback.register("nexdev_garages:server:custom-garage-import", function(src, payload)
   if not canManageCustomGarages(src) then
     return { ok = false, notice = Locale.commandPermissionsError }
   end
@@ -613,7 +613,7 @@ lib.callback.register("nex_garages:server:custom-garage-import", function(src, p
         local blip = entry.blip or defaultBlipForType(vehicleType)
 
         MySQL.insert.await(
-          [[INSERT INTO nex_custom_garages
+          [[INSERT INTO nexdev_custom_garages
             (name, garage_type, vehicle_type, cx, cy, cz, sx, sy, sz, sh, distance, restrictions, vehicle_classes,
              show_blip, hide_markers, blip_id, blip_color, blip_scale, max_vehicles, store_fee, disabled)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)]],
@@ -638,7 +638,7 @@ lib.callback.register("nex_garages:server:custom-garage-import", function(src, p
 
   LoadCustomGarages()
   ReloadGarageRegistry()
-  TriggerClientEvent("nex_garages:client:update-blips-text-uis", -1)
+  TriggerClientEvent("nexdev_garages:client:update-blips-text-uis", -1)
 
   Nex.Audit.Log(src, "import_garages", "", nil, { count = imported })
 

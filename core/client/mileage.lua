@@ -78,7 +78,7 @@ local function tryResumeTracking(vehicle)
 
   tracker.resumePending = true
   CreateThread(function()
-    local km = lib.callback.await("nex_garages:server:get-vehicle-mileage", false, plate)
+    local km = lib.callback.await("nexdev_garages:server:get-vehicle-mileage", false, plate)
     tracker.resumePending = false
     if km == nil then return end
     if not cache.vehicle or cache.vehicle ~= vehicle then return end

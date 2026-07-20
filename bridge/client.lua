@@ -58,7 +58,7 @@ local function textUiHandler()
     return textUi["qb-DrawText"]
   end
 
-  error("[nex_garages] No text UI system available — set Nex.Config.Integrations.drawText")
+  error("[nexdev_garages] No text UI system available — set Nex.Config.Integrations.drawText")
 end
 
 ---@param text string
@@ -161,7 +161,7 @@ function Nex.Bridge.Client.RadialMenuAdd(garageId, text, onSelect)
   if not Integrations.radial.enabled then return end
 
   if Integrations.radial.resource ~= "ox_lib" then
-    error("[nex_garages] Unsupported radial menu resource: " .. tostring(Integrations.radial.resource))
+    error("[nexdev_garages] Unsupported radial menu resource: " .. tostring(Integrations.radial.resource))
   end
 
   lib.addRadialItem({
@@ -189,7 +189,7 @@ local function buildTargetOptions(garageId, vehicleType, garageType, qbStyle)
     label = openLabel,
     [qbStyle and "targeticon" or "icon"] = qbStyle and "fas fa-warehouse" or "warehouse",
     [qbStyle and "action" or "onSelect"] = function()
-      TriggerEvent("nex_garages:client:open-garage", garageId, vehicleType, false)
+      TriggerEvent("nexdev_garages:client:open-garage", garageId, vehicleType, false)
     end
   }
 
@@ -201,7 +201,7 @@ local function buildTargetOptions(garageId, vehicleType, garageType, qbStyle)
     label = Controls.storeVehicle.prompt,
     [qbStyle and "targeticon" or "icon"] = qbStyle and "fas fa-warehouse" or "warehouse",
     [qbStyle and "action" or "onSelect"] = function()
-      TriggerEvent("nex_garages:client:store-vehicle", garageId, vehicleType, false)
+      TriggerEvent("nexdev_garages:client:store-vehicle", garageId, vehicleType, false)
     end
   }
 
@@ -229,7 +229,7 @@ function Nex.Bridge.Client.RegisterTarget(entity, coords, garageId, vehicleType,
       distance = 10.0
     })
   else
-    error("[nex_garages] No target system available — set Nex.Config.Integrations.target.resource")
+    error("[nexdev_garages] No target system available — set Nex.Config.Integrations.target.resource")
   end
 
   return entity
@@ -260,10 +260,10 @@ function Nex.Bridge.Client.AddVehicleParkTarget(vehicle, garageId, vehicleType)
   local resource = targetCfg.resource or Integrations.target.resource or "ox_target"
   local label = targetCfg.label or Controls.storeVehicle.prompt
   local distance = tonumber(targetCfg.distance) or 3.0
-  local optionName = ("nex_garages_park_%s"):format(garageId)
+  local optionName = ("nexdev_garages_park_%s"):format(garageId)
 
   local onStore = function()
-    TriggerEvent("nex_garages:client:store-vehicle", garageId, vehicleType, false)
+    TriggerEvent("nexdev_garages:client:store-vehicle", garageId, vehicleType, false)
   end
 
   if resource == "ox_target" or (resource == "auto" and GetResourceState("ox_target") == "started") then
@@ -294,7 +294,7 @@ function Nex.Bridge.Client.AddVehicleParkTarget(vehicle, garageId, vehicleType)
       distance = distance,
     })
   else
-    error("[nex_garages] No target system available — set Nex.Config.ParkVehicle.target.resource")
+    error("[nexdev_garages] No target system available — set Nex.Config.ParkVehicle.target.resource")
   end
 end
 
@@ -306,7 +306,7 @@ function Nex.Bridge.Client.RemoveVehicleParkTarget(vehicle, garageId)
   local parkCfg = Nex.Config.ParkVehicle or {}
   local targetCfg = parkCfg.target or {}
   local resource = targetCfg.resource or Integrations.target.resource or "ox_target"
-  local optionName = ("nex_garages_park_%s"):format(garageId)
+  local optionName = ("nexdev_garages_park_%s"):format(garageId)
 
   if resource == "ox_target" or (resource == "auto" and GetResourceState("ox_target") == "started") then
     exports.ox_target:removeLocalEntity(vehicle, optionName)
@@ -382,7 +382,7 @@ function Nex.Bridge.Client.Notify(msg, type, time)
   notify(msg, type or "success", time or 5000)
 end
 
-RegisterNetEvent("nex_garages:client:notify", function(...)
+RegisterNetEvent("nexdev_garages:client:notify", function(...)
   Nex.Bridge.Client.Notify(...)
 end)
 
@@ -461,7 +461,7 @@ function Nex.Bridge.Client.GetPlayerGang()
   -- ESX has no native gangs: enable Nex.Config.GangGarages.customESXIntegration
   -- and wire your gang system here (and in bridge/server.lua). Must return
   -- { name, label, grade }.
-  error("[nex_garages] ESX does not natively support gangs.")
+  error("[nexdev_garages] ESX does not natively support gangs.")
 end
 
 ---@return boolean dead
@@ -512,7 +512,7 @@ local fuelGetHandlers = {
 
   ["ti_fuel"] = function(vehicle)
     local level, fuelType = exports["ti_fuel"]:getFuel(vehicle)
-    TriggerServerEvent("nex_garages:server:save-ti-fuel-type", Nex.Bridge.Client.GetPlate(vehicle), fuelType)
+    TriggerServerEvent("nexdev_garages:server:save-ti-fuel-type", Nex.Bridge.Client.GetPlate(vehicle), fuelType)
     return NormalizeFuelPercent(level)
   end,
 
@@ -557,7 +557,7 @@ local fuelSetHandlers = {
   end,
 
   ["ti_fuel"] = function(vehicle, fuelLevel)
-    local fuelType = lib.callback.await("nex_garages:server:get-ti-fuel-type", false, Nex.Bridge.Client.GetPlate(vehicle))
+    local fuelType = lib.callback.await("nexdev_garages:server:get-ti-fuel-type", false, Nex.Bridge.Client.GetPlate(vehicle))
     exports["ti_fuel"]:setFuel(vehicle, NormalizeFuelPercent(fuelLevel), fuelType or nil)
   end,
 
@@ -652,7 +652,7 @@ local keyRemovers = {
 function Nex.Bridge.Client.VehicleGiveKeys(plate, vehicleEntity, origin)
   if not DoesEntityExist(vehicleEntity) then return false end
   if not plate or plate == "" then
-    print("^1[nex_garages] No plate provided to VehicleGiveKeys^0")
+    print("^1[nexdev_garages] No plate provided to VehicleGiveKeys^0")
     return false
   end
 
@@ -666,7 +666,7 @@ end
 function Nex.Bridge.Client.VehicleRemoveKeys(plate, vehicleEntity, origin)
   if not DoesEntityExist(vehicleEntity) then return false end
   if not plate or plate == "" then
-    print("^1[nex_garages] No plate provided to VehicleRemoveKeys^0")
+    print("^1[nexdev_garages] No plate provided to VehicleRemoveKeys^0")
     return false
   end
 
@@ -736,7 +736,7 @@ function Nex.Bridge.Client.GetPlate(vehicle)
   if not plate or plate == "" then return false end
 
   if GetResourceState("brazzers-fakeplates") == "started" then
-    local originalPlate = lib.callback.await("nex_garages:server:brazzers-get-plate-from-fakeplate", false, plate)
+    local originalPlate = lib.callback.await("nexdev_garages:server:brazzers-get-plate-from-fakeplate", false, plate)
     if originalPlate then plate = originalPlate end
   end
 

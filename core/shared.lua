@@ -21,7 +21,7 @@ local function loadLocaleFile(code)
 
   local ok, data = pcall(json.decode, raw)
   if not ok or type(data) ~= "table" then
-    print(("^1[nex_garages] locales/%s.json is not valid JSON^0"):format(code))
+    print(("^1[nexdev_garages] locales/%s.json is not valid JSON^0"):format(code))
     return nil
   end
 
@@ -32,7 +32,7 @@ Locales["en"] = loadLocaleFile("en") or {}
 if Nex.Config.Locale ~= "en" then
   Locales[Nex.Config.Locale] = loadLocaleFile(Nex.Config.Locale)
   if not Locales[Nex.Config.Locale] then
-    print(("^3[nex_garages] locale '%s' not found — falling back to English^0"):format(Nex.Config.Locale))
+    print(("^3[nexdev_garages] locale '%s' not found — falling back to English^0"):format(Nex.Config.Locale))
   end
 end
 
@@ -376,7 +376,7 @@ function debugPrint(...)
     if type(arg) == "table" then args[i] = json.encode(arg) end
     args[i] = tostring(args[i])
   end
-  print(("^5[nex_garages debug]^0 %s"):format(table.concat(args, " ")))
+  print(("^5[nexdev_garages debug]^0 %s"):format(table.concat(args, " ")))
 end
 
 --

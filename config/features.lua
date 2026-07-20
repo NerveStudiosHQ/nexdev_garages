@@ -87,7 +87,7 @@ Nex.Config.Features = {
     liveRoute = true,       -- keep a GPS route drawn to the moving blip
   },
 
-  -- Audit log (DB table nex_garage_logs)
+  -- Audit log (DB table nexdev_garage_logs)
   audit = {
     enabled = true,
     command = "garagelog",
