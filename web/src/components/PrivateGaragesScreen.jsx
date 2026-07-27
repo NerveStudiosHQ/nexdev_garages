@@ -7,12 +7,14 @@ import {
   OutlineButton,
   ActionGroup,
   GroupButton,
+  DangerButton,
   Modal,
   Field,
   TextInput,
   Select,
   CloseButton,
   EmptyState,
+  Readout,
 } from "./ui"
 import { Icon } from "./icons"
 
@@ -40,43 +42,50 @@ export default function PrivateGaragesScreen({ data, onClose, flash }) {
   }
 
   const doDelete = async (g) => {
-    const resp = await fetchNui("nex:privGarage:delete", { id: g.id }, { ok: true, garages: garages.filter((x) => x.id !== g.id) })
+    const resp = await fetchNui("nexdev_garages:nui:priv-garage-delete", { id: g.id }, { ok: true, garages: garages.filter((x) => x.id !== g.id) })
     setConfirmDelete(null)
     if (resp.ok && resp.garages) setGarages(resp.garages)
   }
 
   return (
     <Panel icon={<Icon name="home" className="w-[18px] h-[18px]" />} title={t("createPrivateGarage")} onClose={onClose} footerLeft={`${filtered.length} ${t("garages")}`}>
-      <div className="flex items-center gap-[10px] px-5 py-[14px] border-b border-white/[0.06] flex-shrink-0">
-        <div className="flex items-center gap-[10px] flex-1 bg-white/5 border border-white/10 rounded-[10px] px-[14px] h-10 focus-within:border-white/30 transition-colors">
-          <Icon name="search" className="w-4 h-4 text-white/40 flex-shrink-0" />
+      <div className="shrink-0 flex items-center gap-2.5 px-5 py-3.5 bg-ox-surface border-b border-ox-border">
+        <div className="relative flex-1 min-w-0">
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("privGarageSearch")}
-            className="bg-transparent border-none text-white font-sans text-[13.5px] font-medium w-full"
+            className="ox-input-slim !pl-9"
+          />
+          <Icon
+            name="search"
+            className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-ox-dim"
           />
         </div>
-        <PrimaryButton onClick={() => setEditing("new")} className="flex-shrink-0">
+        <PrimaryButton size="toolbar" onClick={() => setEditing("new")} className="flex-shrink-0">
           <Icon name="plus" className="w-4 h-4" />
           <span>{t("createPrivateGarage")}</span>
         </PrimaryButton>
       </div>
 
-      <div className="flex-1 overflow-y-auto min-h-0 flex flex-col">
-        {filtered.map((g) => (
-          <div key={g.id} className="flex items-center gap-[14px] px-5 py-[14px] border-b border-white/5 flex-shrink-0">
+      <div className="ox-body ox-stack flex-1 min-h-0 overflow-y-auto px-4 py-3.5 gap-2.5">
+        {filtered.map((g, i) => (
+          <div
+            key={g.id}
+            style={{ animationDelay: `${Math.min(i, 12) * 22}ms` }}
+            className="ox-card animate-rise flex items-center gap-3 px-4 py-3"
+          >
             <div className="flex flex-col gap-[6px] flex-1 min-w-0">
-              <div className="text-[14.5px] font-semibold">{g.name}</div>
-              <div className="flex items-center gap-[10px] text-[12px] text-white/45 font-medium">
-                <span className="font-mono text-[11px]">
+              <div className="text-[14.5px] font-bold text-ox-bright truncate leading-[1.2]">{g.name}</div>
+              <div className="flex items-center gap-2 text-[12px] text-ox-muted font-medium flex-wrap">
+                <span className="font-mono text-[11px] tabular-nums">
                   {g.coords ? `${g.coords.x.toFixed(1)}, ${g.coords.y.toFixed(1)}, ${g.coords.z.toFixed(1)}` : "—"}
                 </span>
-                <span>·</span>
+                <span className="text-ox-dim">·</span>
                 <span>
                   {t("owners")}: {(g.owners || []).length}
                 </span>
-                <span>·</span>
+                <span className="text-ox-dim">·</span>
                 <span>{t(g.type || "car")}</span>
               </div>
             </div>
@@ -97,17 +106,19 @@ export default function PrivateGaragesScreen({ data, onClose, flash }) {
       <Modal
         open={!!confirmDelete}
         onClose={() => setConfirmDelete(null)}
+        icon="warning"
         title={t("delete")}
+        subtitle={confirmDelete?.name}
         footer={
           <>
-            <PrimaryButton onClick={() => doDelete(confirmDelete)}>{t("yes")}</PrimaryButton>
+            <DangerButton onClick={() => doDelete(confirmDelete)}>{t("yes")}</DangerButton>
             <OutlineButton muted onClick={() => setConfirmDelete(null)}>
               {t("cancel")}
             </OutlineButton>
           </>
         }
       >
-        <div className="text-[13px] text-white/70">{t("garageDeleteConfirm")}</div>
+        <div className="ox-note-danger">{t("garageDeleteConfirm")}</div>
       </Modal>
     </Panel>
   )
@@ -143,7 +154,7 @@ function EditModal({ garage, t, players, onClose, onSaved }) {
   }, [open, garage])
 
   const getCoords = async () => {
-    const c = await fetchNui("nex:privGarage:getCoords", {}, { x: 215.1, y: -805.2, z: 30.8, h: 90.0 })
+    const c = await fetchNui("nexdev_garages:nui:priv-garage-get-coords", {}, { x: 215.1, y: -805.2, z: 30.8, h: 90.0 })
     setCoords(c)
   }
 
@@ -163,7 +174,7 @@ function EditModal({ garage, t, players, onClose, onSaved }) {
       coords: coords || "current",
       owners,
     }
-    const cb = isNew ? "nex:privGarage:create" : "nex:privGarage:update"
+    const cb = isNew ? "nexdev_garages:nui:priv-garage-create" : "nexdev_garages:nui:priv-garage-update"
     if (!isNew) body.id = garage.id
     const resp = await fetchNui(cb, body, { ok: true })
     onSaved(resp, isNew)
@@ -173,11 +184,12 @@ function EditModal({ garage, t, players, onClose, onSaved }) {
     <Modal
       open={open}
       onClose={onClose}
+      icon="home"
       title={isNew ? t("createPrivateGarage") : t("editPrivateGarage")}
       width={440}
       footer={
         <>
-          <PrimaryButton onClick={save} className={!name.trim() ? "opacity-40 pointer-events-none" : ""}>
+          <PrimaryButton onClick={save} disabled={!name.trim()}>
             {t("save")}
           </PrimaryButton>
           <OutlineButton muted onClick={onClose}>
@@ -187,9 +199,12 @@ function EditModal({ garage, t, players, onClose, onSaved }) {
       }
     >
       {isNew && (
-        <div className="px-4 py-3 bg-white/[0.03] border border-white/[0.07] rounded-[10px] text-[12px] text-white/50 leading-relaxed">
-          <span className="text-white/75 font-semibold">{t("pgAlertHeadsUp")} </span>
-          {t("pgAlertText")}
+        <div className="ox-note">
+          <Icon name="warning" className="w-4 h-4 flex-shrink-0 mt-px" />
+          <span>
+            <span className="font-bold text-ox-subtle">{t("pgAlertHeadsUp")} </span>
+            {t("pgAlertText")}
+          </span>
         </div>
       )}
 
@@ -212,32 +227,30 @@ function EditModal({ garage, t, players, onClose, onSaved }) {
 
       <Field label={t("location")}>
         <div className="flex items-center gap-2">
-          <div className="flex-1 h-10 flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[10px] font-mono text-[12px] text-white/70">
+          <Readout mono className="flex-1 min-w-0 !text-[12px] truncate">
             {coords ? `${coords.x.toFixed(1)}, ${coords.y.toFixed(1)}, ${coords.z.toFixed(1)} @ ${coords.h.toFixed(0)}°` : "—"}
-          </div>
-          <OutlineButton onClick={getCoords}>{t("getCurrentCoords")}</OutlineButton>
+          </Readout>
+          <OutlineButton size="toolbar" onClick={getCoords} className="flex-shrink-0">
+            <Icon name="map-pin" className="w-3.5 h-3.5" />
+            {t("getCurrentCoords")}
+          </OutlineButton>
         </div>
       </Field>
 
       <Field label={t("owners")}>
         <div className="flex flex-col gap-2">
           {owners.map((o) => (
-            <div
-              key={o.identifier}
-              className="flex items-center justify-between px-3 py-2 bg-white/[0.04] border border-white/[0.08] rounded-lg"
-            >
+            <div key={o.identifier} className="ox-card-static flex items-center justify-between gap-2 pl-3.5 pr-2 py-2">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="text-[12.5px] font-medium whitespace-nowrap overflow-hidden text-ellipsis">
-                  {o.name || o.identifier}
-                </span>
-                <span className="font-mono text-[10.5px] text-white/40">{o.identifier}</span>
+                <span className="text-[12.5px] font-semibold text-ox-subtle truncate">{o.name || o.identifier}</span>
+                <span className="font-mono text-[10.5px] text-ox-dim truncate">{o.identifier}</span>
               </div>
               <CloseButton small onClick={() => setOwners(owners.filter((x) => x.identifier !== o.identifier))} />
             </div>
           ))}
-          {owners.length === 0 && <div className="text-[12px] text-white/40">{t("noPlayers")}</div>}
+          {owners.length === 0 && <div className="ox-note justify-center">{t("noPlayers")}</div>}
           <div className="flex items-center gap-2">
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <Select value={pickPlayer} onChange={setPickPlayer}>
                 <option value="">{t("selectPlaceholder")}</option>
                 {players.map((p) => (
@@ -247,7 +260,10 @@ function EditModal({ garage, t, players, onClose, onSaved }) {
                 ))}
               </Select>
             </div>
-            <OutlineButton onClick={addOwner}>{t("addPlayer")}</OutlineButton>
+            <OutlineButton size="toolbar" onClick={addOwner} className="flex-shrink-0">
+              <Icon name="plus" className="w-3.5 h-3.5" />
+              {t("addPlayer")}
+            </OutlineButton>
           </div>
         </div>
       </Field>

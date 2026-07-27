@@ -7,6 +7,7 @@ import {
   OutlineButton,
   ActionGroup,
   GroupButton,
+  DangerButton,
   Modal,
   Field,
   TextInput,
@@ -14,6 +15,7 @@ import {
   Checkbox,
   CloseButton,
   EmptyState,
+  Readout,
 } from "./ui"
 import { Icon } from "./icons"
 
@@ -64,7 +66,7 @@ export default function CustomGaragesScreen({ data, onClose, flash }) {
       payload = { id: g.id }
     }
 
-    const resp = await fetchNui("nex:customGarage:delete", payload, { ok: true, garages: garages.filter((x) => x.name !== g.name) })
+    const resp = await fetchNui("nexdev_garages:nui:custom-garage-delete", payload, { ok: true, garages: garages.filter((x) => x.name !== g.name) })
     setConfirmDelete(null)
     if (resp.ok && resp.garages) setGarages(resp.garages)
     if (resp.ok && g.source === "hidden") flash(t("garageRestoredSuccess"))
@@ -92,14 +94,14 @@ export default function CustomGaragesScreen({ data, onClose, flash }) {
       return
     }
 
-    const resp = await fetchNui("nex:customGarage:teleport", { coords: g.coords, name: g.name }, { ok: true })
+    const resp = await fetchNui("nexdev_garages:nui:custom-garage-teleport", { coords: g.coords, name: g.name }, { ok: true })
     if (!resp.ok) {
       flash(t("teleportToGarageFailed"))
     }
   }
 
   const exportGarages = async () => {
-    const resp = await fetchNui("nex:customGarage:export", {}, { ok: true, garages: [] })
+    const resp = await fetchNui("nexdev_garages:nui:custom-garage-export", {}, { ok: true, garages: [] })
     if (!resp.ok) {
       if (resp.notice) flash(resp.notice)
       return
@@ -116,7 +118,7 @@ export default function CustomGaragesScreen({ data, onClose, flash }) {
       if (!file) return
       try {
         const payload = JSON.parse(await file.text())
-        const resp = await fetchNui("nex:customGarage:import", payload, { ok: true, garages: [] })
+        const resp = await fetchNui("nexdev_garages:nui:custom-garage-import", payload, { ok: true, garages: [] })
         if (resp.ok) {
           if (resp.garages) setGarages(resp.garages)
           if (resp.notice) flash(resp.notice)
@@ -132,17 +134,20 @@ export default function CustomGaragesScreen({ data, onClose, flash }) {
 
   return (
     <Panel icon={<Icon name="settings" className="w-[18px] h-[18px]" />} title={t("manageGarages")} onClose={onClose} footerLeft={`${filtered.length} ${t("garages")}`}>
-      <div className="flex items-center gap-[10px] px-5 py-[14px] border-b border-white/[0.06] flex-shrink-0">
-        <div className="flex items-center gap-[10px] flex-1 bg-white/5 border border-white/10 rounded-[10px] px-[14px] h-10 focus-within:border-white/30 transition-colors">
-          <Icon name="search" className="w-4 h-4 text-white/40 flex-shrink-0" />
+      <div className="shrink-0 flex items-center gap-2.5 px-5 py-3.5 bg-ox-surface border-b border-ox-border">
+        <div className="relative flex-1 min-w-0">
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("privGarageSearch")}
-            className="bg-transparent border-none text-white font-sans text-[13.5px] font-medium w-full"
+            className="ox-input-slim !pl-9"
+          />
+          <Icon
+            name="search"
+            className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-ox-dim"
           />
         </div>
-        <PrimaryButton onClick={() => setEditing("new")} className="flex-shrink-0">
+        <PrimaryButton size="toolbar" onClick={() => setEditing("new")} className="flex-shrink-0">
           <Icon name="plus" className="w-4 h-4" />
           <span>{t("createGarage")}</span>
         </PrimaryButton>
@@ -152,29 +157,33 @@ export default function CustomGaragesScreen({ data, onClose, flash }) {
         </ActionGroup>
       </div>
 
-      <div className="flex-1 overflow-y-auto min-h-0 flex flex-col">
-        {filtered.map((g) => (
-          <div key={g.id || `config-${g.name}`} className="flex items-center gap-[14px] px-5 py-[14px] border-b border-white/5 flex-shrink-0">
+      <div className="ox-body ox-stack flex-1 min-h-0 overflow-y-auto px-4 py-3.5 gap-2.5">
+        {filtered.map((g, i) => (
+          <div
+            key={g.id || `config-${g.name}`}
+            style={{ animationDelay: `${Math.min(i, 12) * 22}ms` }}
+            className="ox-card animate-rise flex items-center gap-3 px-4 py-3"
+          >
             <div className="flex flex-col gap-[6px] flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <div className="text-[14.5px] font-semibold">{g.name}</div>
+                <div className="text-[14.5px] font-bold text-ox-bright leading-[1.2]">{g.name}</div>
                 {g.source && SOURCE_LABELS[g.source] && (
-                  <span className="inline-flex items-center h-[19px] px-[7px] text-[11px] rounded-[6px] bg-white/10 text-white/55 font-medium">
+                  <span className="inline-flex items-center h-[20px] px-[7px] text-[11px] rounded-[6px] bg-ox-elevated border border-ox-border-light text-ox-muted font-semibold">
                     {t(SOURCE_LABELS[g.source])}
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-[10px] text-[12px] text-white/45 font-medium flex-wrap">
+              <div className="flex items-center gap-2 text-[12px] text-ox-muted font-medium flex-wrap">
                 <span>{garageTypeLabel(g.garageType)}</span>
-                <span>·</span>
+                <span className="text-ox-dim">·</span>
                 <span>{t(g.type || "car")}</span>
-                <span>·</span>
-                <span className="font-mono text-[11px]">
+                <span className="text-ox-dim">·</span>
+                <span className="font-mono text-[11px] tabular-nums">
                   {g.coords ? `${g.coords.x.toFixed(1)}, ${g.coords.y.toFixed(1)}, ${g.coords.z.toFixed(1)}` : "—"}
                 </span>
                 {g.vehicleClasses?.length > 0 && (
                   <>
-                    <span>·</span>
+                    <span className="text-ox-dim">·</span>
                     <span>{g.vehicleClasses.join(", ")}</span>
                   </>
                 )}
@@ -209,17 +218,19 @@ export default function CustomGaragesScreen({ data, onClose, flash }) {
       <Modal
         open={!!confirmDelete}
         onClose={() => setConfirmDelete(null)}
+        icon="warning"
         title={confirmDelete ? deleteActionLabel(confirmDelete) : t("delete")}
+        subtitle={confirmDelete?.name}
         footer={
           <>
-            <PrimaryButton onClick={() => confirmDelete && doDelete(confirmDelete)}>{t("yes")}</PrimaryButton>
+            <DangerButton onClick={() => confirmDelete && doDelete(confirmDelete)}>{t("yes")}</DangerButton>
             <OutlineButton muted onClick={() => setConfirmDelete(null)}>
               {t("cancel")}
             </OutlineButton>
           </>
         }
       >
-        <div className="text-[13px] text-white/70">{confirmDelete ? deletePrompt(confirmDelete) : ""}</div>
+        <div className="ox-note-danger">{confirmDelete ? deletePrompt(confirmDelete) : ""}</div>
       </Modal>
     </Panel>
   )
@@ -282,7 +293,7 @@ function EditModal({ garage, t, jobs, gangs, vehicleClassConfig, onClose, onSave
   const getCoords = async (kind) => {
     if (kind === "spawn") {
       const c = await fetchNui(
-        "nex:customGarage:getCoords",
+        "nexdev_garages:nui:custom-garage-get-coords",
         { kind: "spawn", vehicleType: type, existingSpawn: spawn },
         null
       )
@@ -290,7 +301,7 @@ function EditModal({ garage, t, jobs, gangs, vehicleClassConfig, onClose, onSave
       return
     }
 
-    const c = await fetchNui("nex:customGarage:getCoords", { kind: "interaction" }, { x: 215.1, y: -805.2, z: 30.8 })
+    const c = await fetchNui("nexdev_garages:nui:custom-garage-get-coords", { kind: "interaction" }, { x: 215.1, y: -805.2, z: 30.8 })
     setCoords({ x: c.x, y: c.y, z: c.z })
   }
 
@@ -318,7 +329,7 @@ function EditModal({ garage, t, jobs, gangs, vehicleClassConfig, onClose, onSave
     if (g?.id) body.id = g.id
     if (isConfigEdit || g?.source === "config") body.configName = g.name
 
-    const cb = isNew || isConfigEdit ? "nex:customGarage:create" : "nex:customGarage:update"
+    const cb = isNew || isConfigEdit ? "nexdev_garages:nui:custom-garage-create" : "nexdev_garages:nui:custom-garage-update"
     const resp = await fetchNui(cb, body, { ok: true })
     onSaved(resp, isNew || isConfigEdit)
   }
@@ -327,11 +338,13 @@ function EditModal({ garage, t, jobs, gangs, vehicleClassConfig, onClose, onSave
     <Modal
       open={open}
       onClose={onClose}
+      icon="settings"
       title={isNew ? t("createGarage") : t("editGarage")}
+      subtitle={!isNew ? g?.name : undefined}
       width={460}
       footer={
         <>
-          <PrimaryButton onClick={save} className={!name.trim() ? "opacity-40 pointer-events-none" : ""}>
+          <PrimaryButton onClick={save} disabled={!name.trim()}>
             {t("save")}
           </PrimaryButton>
           <OutlineButton muted onClick={onClose}>
@@ -341,17 +354,16 @@ function EditModal({ garage, t, jobs, gangs, vehicleClassConfig, onClose, onSave
       }
     >
       {isNew && (
-        <div className="px-4 py-3 bg-white/[0.03] border border-white/[0.07] rounded-[10px] text-[12px] text-white/50 leading-relaxed">
-          <span className="text-white/75 font-semibold">{t("pgAlertHeadsUp")} </span>
-          {t("cgAlertText")}
+        <div className="ox-note">
+          <Icon name="warning" className="w-4 h-4 flex-shrink-0 mt-px" />
+          <span>
+            <span className="font-bold text-ox-subtle">{t("pgAlertHeadsUp")} </span>
+            {t("cgAlertText")}
+          </span>
         </div>
       )}
 
-      {isConfigEdit && (
-        <div className="px-4 py-3 bg-white/[0.03] border border-white/[0.07] rounded-[10px] text-[12px] text-white/50 leading-relaxed">
-          {t("configGarageEditHint")}
-        </div>
-      )}
+      {isConfigEdit && <div className="ox-note">{t("configGarageEditHint")}</div>}
 
       <Field label={t("garageName")}>
         <TextInput value={name} onChange={setName} placeholder="…" disabled={nameLocked} />
@@ -383,47 +395,45 @@ function EditModal({ garage, t, jobs, gangs, vehicleClassConfig, onClose, onSave
       {type === "car" && classTiers.length > 0 && (
         <Field label={t("vehicleClasses")}>
           <div className="flex flex-col gap-2">
-            <div className="text-[12px] text-white/45 leading-relaxed">{t("vehicleClassesHint")}</div>
-            <div className="flex flex-wrap gap-2">
-              {classTiers.map((tier) => {
-                const active = vehicleClasses.includes(tier.id)
-                return (
-                  <div
-                    key={tier.id}
-                    onClick={() => toggleVehicleClass(tier.id)}
-                    className={`h-8 px-3 flex items-center rounded-[8px] border text-[12.5px] font-medium cursor-pointer transition-colors ${
-                      active
-                        ? "bg-accent text-accent-text border-accent"
-                        : "bg-white/[0.04] text-white/70 border-white/[0.12] hover:border-white/[0.28]"
-                    }`}
-                  >
-                    {tier.label || tier.id}
-                  </div>
-                )
-              })}
+            <div className="ox-hint">{t("vehicleClassesHint")}</div>
+            <div className="flex flex-wrap gap-1.5">
+              {classTiers.map((tier) => (
+                <button
+                  key={tier.id}
+                  type="button"
+                  onClick={() => toggleVehicleClass(tier.id)}
+                  className={`ox-toggle ox-toggle-sm ${vehicleClasses.includes(tier.id) ? "is-active" : ""}`}
+                >
+                  {tier.label || tier.id}
+                </button>
+              ))}
             </div>
-            {vehicleClasses.length === 0 && (
-              <div className="text-[12px] text-white/40">{t("allVehicleClasses")}</div>
-            )}
+            {vehicleClasses.length === 0 && <div className="ox-hint">{t("allVehicleClasses")}</div>}
           </div>
         </Field>
       )}
 
       <Field label={t("interactionLocation")}>
         <div className="flex items-center gap-2">
-          <div className="flex-1 h-10 flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[10px] font-mono text-[12px] text-white/70">
+          <Readout mono className="flex-1 min-w-0 !text-[12px] truncate">
             {coords ? `${coords.x.toFixed(1)}, ${coords.y.toFixed(1)}, ${coords.z.toFixed(1)}` : "—"}
-          </div>
-          <OutlineButton onClick={() => getCoords("interaction")}>{t("getCurrentCoords")}</OutlineButton>
+          </Readout>
+          <OutlineButton size="toolbar" onClick={() => getCoords("interaction")} className="flex-shrink-0">
+            <Icon name="map-pin" className="w-3.5 h-3.5" />
+            {t("getCurrentCoords")}
+          </OutlineButton>
         </div>
       </Field>
 
       <Field label={t("spawnLocation")}>
         <div className="flex items-center gap-2">
-          <div className="flex-1 h-10 flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[10px] font-mono text-[12px] text-white/70">
+          <Readout mono className="flex-1 min-w-0 !text-[12px] truncate">
             {spawn ? `${spawn.x.toFixed(1)}, ${spawn.y.toFixed(1)}, ${spawn.z.toFixed(1)} @ ${spawn.h.toFixed(0)}°` : "—"}
-          </div>
-          <OutlineButton onClick={() => getCoords("spawn")}>{t("placeSpawnVehicle")}</OutlineButton>
+          </Readout>
+          <OutlineButton size="toolbar" onClick={() => getCoords("spawn")} className="flex-shrink-0">
+            <Icon name="car" className="w-3.5 h-3.5" />
+            {t("placeSpawnVehicle")}
+          </OutlineButton>
         </div>
       </Field>
 
@@ -431,17 +441,14 @@ function EditModal({ garage, t, jobs, gangs, vehicleClassConfig, onClose, onSave
         <Field label={garageType === "gang" ? t("gangs") : t("jobs")}>
           <div className="flex flex-col gap-2">
             {restrictions.map((r) => (
-              <div
-                key={r}
-                className="flex items-center justify-between px-3 py-2 bg-white/[0.04] border border-white/[0.08] rounded-lg"
-              >
-                <span className="text-[12.5px] font-medium">{r}</span>
+              <div key={r} className="ox-card-static flex items-center justify-between gap-2 pl-3.5 pr-2 py-2">
+                <span className="text-[12.5px] font-semibold text-ox-subtle truncate">{r}</span>
                 <CloseButton small onClick={() => setRestrictions(restrictions.filter((x) => x !== r))} />
               </div>
             ))}
-            {restrictions.length === 0 && <div className="text-[12px] text-white/40">{t("noRestrictions")}</div>}
+            {restrictions.length === 0 && <div className="ox-note justify-center">{t("noRestrictions")}</div>}
             <div className="flex items-center gap-2">
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
                 <Select value={pickRestriction} onChange={setPickRestriction}>
                   <option value="">{t("selectPlaceholder")}</option>
                   {restrictionOptions.map((p) => (
@@ -451,13 +458,18 @@ function EditModal({ garage, t, jobs, gangs, vehicleClassConfig, onClose, onSave
                   ))}
                 </Select>
               </div>
-              <OutlineButton onClick={addRestriction}>{t("add")}</OutlineButton>
+              <OutlineButton size="toolbar" onClick={addRestriction} className="flex-shrink-0">
+                <Icon name="plus" className="w-3.5 h-3.5" />
+                {t("add")}
+              </OutlineButton>
             </div>
           </div>
         </Field>
       )}
 
-      <Checkbox checked={showBlip} onToggle={() => setShowBlip(!showBlip)} label={t("showBlip")} />
+      <div className="ox-card-static px-3.5 py-3">
+        <Checkbox checked={showBlip} onToggle={() => setShowBlip(!showBlip)} label={t("showBlip")} />
+      </div>
     </Modal>
   )
 }

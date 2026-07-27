@@ -65,9 +65,7 @@ function StatBlock({ label, value }) {
   const pct = Math.max(0, Math.min(100, Math.round(value ?? 0)))
   return (
     <div className="flex flex-col gap-2 w-[96px]">
-      <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-white/60 cine-text-shadow whitespace-nowrap">
-        {label}
-      </span>
+      <span className="text-[13px] font-semibold text-white/65 cine-text-shadow whitespace-nowrap">{label}</span>
       <span className="font-mono text-[34px] font-semibold leading-none tabular-nums text-white cine-text-shadow">
         {pct}
         <span className="text-[15px] font-medium text-white/55 ml-0.5">%</span>
@@ -116,10 +114,10 @@ function ActionsBar({ actions, fmt, t }) {
               key={item.id}
               animate={{ scale: selected ? 1.06 : 1 }}
               transition={{ duration: 0.16, ease: "easeOut" }}
-              className={`flex items-center gap-2.5 h-11 px-5 rounded-[12px] border ${
+              className={`flex items-center gap-2.5 h-11 px-5 rounded-[10px] border ${
                 selected
-                  ? "bg-accent border-accent text-accent-text shadow-[0_10px_36px_rgba(0,0,0,0.55)]"
-                  : "bg-[#0c0c0f]/[0.82] border-accent/[0.45] text-white shadow-[0_6px_24px_rgba(0,0,0,0.45)]"
+                  ? "bg-accent border-accent text-accent-text shadow-[0_0_0_1px_rgba(0,0,0,0.5),0_10px_36px_-8px_rgba(0,0,0,0.7)]"
+                  : "bg-ox-surface/[0.92] border-ox-border-light text-ox-subtle shadow-[0_0_0_1px_rgba(0,0,0,0.5),0_6px_24px_-6px_rgba(0,0,0,0.6)]"
               }`}
             >
               <Icon
@@ -129,8 +127,8 @@ function ActionsBar({ actions, fmt, t }) {
               <span className="text-[13.5px] font-semibold whitespace-nowrap">{item.label}</span>
               {item.cost > 0 && (
                 <span
-                  className={`font-mono text-[12px] flex-shrink-0 ${
-                    selected ? "text-accent-text/75" : "text-white/50"
+                  className={`font-mono text-[12px] font-bold tabular-nums flex-shrink-0 ${
+                    selected ? "text-accent-text/75" : "text-ox-muted"
                   }`}
                 >
                   {fmt.money(item.cost)}
@@ -200,7 +198,7 @@ export default function CinematicOverlay({ data, actions }) {
           >
             <div className="flex items-center gap-4 cine-text-shadow">
               <span className="text-white/40 text-[17px]">‹</span>
-              <span className="font-mono text-[16px] font-semibold tracking-[0.14em] tabular-nums text-white/90">
+              <span className="font-mono text-[16px] font-semibold tabular-nums text-white/90">
                 {pad2(index)} <span className="text-white/40">/ {pad2(total)}</span>
               </span>
               <span className="text-white/40 text-[17px]">›</span>
@@ -223,31 +221,32 @@ export default function CinematicOverlay({ data, actions }) {
 
       {/* Bottom-left: big open typography straight on the scene — garage label,
           display-size vehicle name, plate + status flags. No card, no borders. */}
+      {/* Widths here are design pixels, not vw — the page is zoomed to a
+          1920x1080 design space, so viewport units would resolve against the
+          real screen and blow this column out on a 4K display. */}
       <motion.div
         key={vehicle.plate}
-        className="absolute bottom-12 left-12 max-w-[44vw] flex flex-col gap-3"
+        className="absolute bottom-12 left-12 max-w-[840px] flex flex-col gap-3"
         initial={{ opacity: 0, y: 22 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: 22 }}
         transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
       >
         {garageLabel && (
-          <span className="text-[12.5px] font-bold uppercase tracking-[0.32em] text-white/55 cine-text-shadow">
-            {garageLabel}
-          </span>
+          <span className="text-[15px] font-semibold text-white/60 cine-text-shadow">{garageLabel}</span>
         )}
-        <h1 className="text-[clamp(38px,4.8vw,64px)] font-extrabold uppercase leading-[0.95] tracking-[-0.01em] text-white cine-text-shadow [overflow-wrap:anywhere]">
+        <h1 className="text-[58px] font-extrabold leading-[1.02] tracking-[-0.015em] text-white cine-text-shadow [overflow-wrap:anywhere]">
           {vehicle.name}
         </h1>
         <div className="flex items-baseline gap-x-5 gap-y-1 flex-wrap">
-          <span className="font-mono text-[21px] font-semibold tracking-[0.1em] text-accent cine-text-shadow whitespace-nowrap">
+          <span className="font-mono text-[21px] font-semibold text-accent cine-text-shadow whitespace-nowrap">
             {vehicle.plate}
           </span>
           {flags.map((flag) => (
             <span
               key={flag.text}
-              className={`text-[12px] font-bold uppercase tracking-[0.18em] cine-text-shadow whitespace-nowrap ${
-                flag.accent ? "text-accent" : "text-white/55"
+              className={`text-[14px] font-semibold cine-text-shadow whitespace-nowrap ${
+                flag.accent ? "text-accent" : "text-white/60"
               }`}
             >
               {flag.text}
@@ -283,7 +282,7 @@ export default function CinematicOverlay({ data, actions }) {
               <span className="text-white/30">·</span>
             )}
             {(vehicle.speedClassLabel || vehicle.speedClass) && (
-              <span className="font-bold uppercase tracking-[0.14em] text-white/75">
+              <span className="font-semibold text-white/80">
                 {vehicle.speedClassLabel || vehicle.speedClass}
               </span>
             )}

@@ -9,18 +9,42 @@ import {
   ActionGroup,
   GroupButton,
   VehicleStatsPanel,
-  DetailRow,
+  SpecGrid,
   Modal,
   Select,
   EmptyState,
   Field,
   TextInput,
+  Readout,
 } from "./ui"
 import { Icon } from "./icons"
 import { mockTransferOptions, mockShareOptions } from "../lib/mock"
 
 const PER_PAGE = 50
 const STATE_FILTERS = ["all", "here", "out", "elsewhere"]
+
+/** Dim separator between footer metadata groups. */
+const Dot = () => (
+  <span aria-hidden className="text-ox-dim flex-shrink-0">
+    ·
+  </span>
+)
+
+/** Factor a shared trailing word out of the class labels so the footer reads
+    "D, C, B, A, S Class" rather than "D Class, C Class, B Class, …". Labels are
+    config-driven and localized, so this only collapses when every one of them
+    genuinely ends in the same word — otherwise the raw list is returned. */
+function compactClassList(labels) {
+  const list = (labels || []).map((l) => String(l).trim()).filter(Boolean)
+  if (list.length < 2) return list.join(", ")
+
+  const parts = list.map((l) => l.split(/\s+/))
+  const tail = parts[0][parts[0].length - 1]
+  const shared = parts.every((p) => p.length > 1 && p[p.length - 1] === tail)
+  if (!shared) return list.join(", ")
+
+  return `${parts.map((p) => p.slice(0, -1).join(" ")).join(", ")} ${tail}`
+}
 
 export default function GarageScreen({ data, onClose, flash }) {
   const {
@@ -90,7 +114,7 @@ export default function GarageScreen({ data, onClose, flash }) {
   const takeOut = async (v) => {
     if (busy) return
     setBusy(true)
-    const resp = await fetchNui("nex:takeOut", { plate: v.plate }, { ok: true })
+    const resp = await fetchNui("nexdev_garages:nui:take-out", { plate: v.plate }, { ok: true })
     setBusy(false)
     if (resp.ok) {
       removeVehicle(v.plate)
@@ -100,18 +124,18 @@ export default function GarageScreen({ data, onClose, flash }) {
   }
 
   const track = async (v) => {
-    await fetchNui("nex:track", { plate: v.plate }, { ok: true })
+    await fetchNui("nexdev_garages:nui:track", { plate: v.plate }, { ok: true })
   }
 
   const togglePin = async (v) => {
-    const resp = await fetchNui("nex:pinVehicle", { plate: v.plate, pinned: !v.pinned }, { ok: true, pinned: !v.pinned })
+    const resp = await fetchNui("nexdev_garages:nui:pin-vehicle", { plate: v.plate, pinned: !v.pinned }, { ok: true, pinned: !v.pinned })
     if (resp.ok) updateVehicle(v.plate, { pinned: resp.pinned })
   }
 
   const repair = async (v) => {
     if (busy) return
     setBusy(true)
-    const resp = await fetchNui("nex:repairVehicle", { plate: v.plate }, { ok: true, engine: 100, body: 100, repairCost: 0, needsService: false })
+    const resp = await fetchNui("nexdev_garages:nui:repair-vehicle", { plate: v.plate }, { ok: true, engine: 100, body: 100, repairCost: 0, needsService: false })
     setBusy(false)
     if (resp.ok) {
       updateVehicle(v.plate, {
@@ -128,13 +152,13 @@ export default function GarageScreen({ data, onClose, flash }) {
   }
 
   const goInside = async () => {
-    await fetchNui("nex:goInside", {}, { ok: true })
+    await fetchNui("nexdev_garages:nui:go-inside", {}, { ok: true })
   }
 
   const returnToOwner = async (v) => {
     if (busy) return
     setBusy(true)
-    const resp = await fetchNui("nex:impoundReturnToOwner", { plate: v.plate }, { ok: true })
+    const resp = await fetchNui("nexdev_garages:nui:impound-return-to-owner", { plate: v.plate }, { ok: true })
     setBusy(false)
     if (resp.ok) removeVehicle(v.plate)
     else if (resp.notice) flash(resp.notice)
@@ -142,19 +166,49 @@ export default function GarageScreen({ data, onClose, flash }) {
 
   return (
     <Panel
-      icon={isImpound ? <Icon name="warning" className="w-[18px] h-[18px]" /> : <Icon name="garage" className="w-[18px] h-[18px]" />}
+      icon={<Icon name={isImpound ? "warning" : "garage"} className="w-[18px] h-[18px]" />}
       title={garageLabel || garageId}
+      subtitle={isImpound ? t("impound") : undefined}
       onClose={onClose}
+      closeLabel={t("close")}
+      /* Parking fee and accepted classes live here rather than in their own
+         strip under the toolbar: they are static reference text, they belong
+         with the other counts, and dropping the strip returns a full row to
+         the vehicle list. */
       footerLeft={
-        capacity?.max > 0
-          ? `${filtered.length} ${t("vehicles")} · ${capacity.used}/${capacity.max}`
-          : `${filtered.length} ${t("vehicles")}`
+        <>
+          <span className="whitespace-nowrap flex-shrink-0">
+            {filtered.length} {t("vehicles")}
+            {capacity?.max > 0 ? ` · ${capacity.used}/${capacity.max}` : ""}
+          </span>
+
+          {showStoreFee && (
+            <>
+              <Dot />
+              <span className="whitespace-nowrap flex-shrink-0">
+                {t("garageStoreFee")} <span className="text-ox-subtle">{fmt.money(capacity.storeFee)}</span>
+              </span>
+            </>
+          )}
+
+          {showClassInfo && (
+            <>
+              <Dot />
+              <span
+                className="truncate text-ox-subtle"
+                title={`${t("vehicleClasses")}: ${(garageVehicleClassLabels || garageVehicleClasses).join(", ")}`}
+              >
+                {compactClassList(garageVehicleClassLabels || garageVehicleClasses)}
+              </span>
+            </>
+          )}
+        </>
       }
     >
-      {/* Search row */}
-      <div className="flex items-center gap-[10px] px-5 py-[14px] border-b border-white/[0.06] flex-shrink-0">
-        <div className="flex items-center gap-[10px] flex-1 bg-white/5 border border-white/10 rounded-[10px] px-[14px] h-10 focus-within:border-white/30 transition-colors">
-          <Icon name="search" className="w-4 h-4 text-white/40 flex-shrink-0" />
+      {/* Filter strip — search + state filter on their own layer so the two
+          controls read as one toolbar rather than floating in the list. */}
+      <div className="shrink-0 flex items-center gap-2.5 px-5 py-3.5 bg-ox-surface border-b border-ox-border">
+        <div className="relative flex-1 min-w-0">
           <input
             value={search}
             onChange={(e) => {
@@ -162,7 +216,11 @@ export default function GarageScreen({ data, onClose, flash }) {
               setPage(0)
             }}
             placeholder={t("search")}
-            className="bg-transparent border-none text-white font-sans text-[13.5px] font-medium w-full"
+            className="ox-input-slim !pl-9"
+          />
+          <Icon
+            name="search"
+            className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-ox-dim"
           />
         </div>
         {!isImpound && (
@@ -182,38 +240,20 @@ export default function GarageScreen({ data, onClose, flash }) {
           </Select>
         )}
         {canGoInside && !isImpound && (
-          <PrimaryButton onClick={goInside} className="flex-shrink-0">
+          <PrimaryButton size="toolbar" onClick={goInside} className="flex-shrink-0">
             <Icon name="arrow-enter" className="w-4 h-4" />
             <span>{t("goInside")}</span>
           </PrimaryButton>
         )}
       </div>
 
-      {(showStoreFee || showClassInfo) && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 py-[9px] border-b border-white/[0.06] bg-white/[0.015] text-[11.5px] text-white/45 flex-shrink-0">
-          {showStoreFee && (
-            <span>
-              {t("garageStoreFee")}: <span className="font-medium text-white/70">{fmt.money(capacity.storeFee)}</span>
-            </span>
-          )}
-          {showStoreFee && showClassInfo && <span className="text-white/25">·</span>}
-          {showClassInfo && (
-            <span>
-              {t("vehicleClasses")}:{" "}
-              <span className="font-medium text-white/70">
-                {(garageVehicleClassLabels || garageVehicleClasses).join(", ")}
-              </span>
-            </span>
-          )}
-        </div>
-      )}
-
       {/* Vehicle list */}
-      <div className="flex-1 overflow-y-auto min-h-0 flex flex-col">
-        {pageItems.map((v) => (
+      <div className="ox-body ox-stack flex-1 min-h-0 overflow-y-auto px-4 py-3.5 gap-2.5">
+        {pageItems.map((v, i) => (
           <VehicleRow
             key={v.plate}
             v={v}
+            index={i}
             t={t}
             fmt={fmt}
             garageLabel={garageLabel || garageId}
@@ -252,22 +292,28 @@ export default function GarageScreen({ data, onClose, flash }) {
         )}
 
         {pages > 1 && (
-          <div className="flex items-center justify-center gap-3 py-3 text-[12px] text-white/60">
-            <span
+          <div className="flex items-center justify-center gap-2.5 pt-1.5 pb-0.5">
+            <button
+              type="button"
               onClick={() => setPage(Math.max(0, page - 1))}
-              className={`cursor-pointer px-2 py-1 rounded hover:bg-white/[0.06] ${page === 0 ? "opacity-30 pointer-events-none" : ""}`}
+              disabled={page === 0}
+              className="ox-btn-mini"
             >
-              ← {t("previous")}
-            </span>
-            <span className="font-mono">
+              <Icon name="chevron-down" className="w-3 h-3 rotate-90" />
+              {t("previous")}
+            </button>
+            <span className="font-mono text-[12px] font-semibold text-ox-muted tabular-nums px-1">
               {t("page")} {page + 1} {t("of")} {pages}
             </span>
-            <span
+            <button
+              type="button"
               onClick={() => setPage(Math.min(pages - 1, page + 1))}
-              className={`cursor-pointer px-2 py-1 rounded hover:bg-white/[0.06] ${page >= pages - 1 ? "opacity-30 pointer-events-none" : ""}`}
+              disabled={page >= pages - 1}
+              className="ox-btn-mini"
             >
-              {t("next")} →
-            </span>
+              {t("next")}
+              <Icon name="chevron-down" className="w-3 h-3 -rotate-90" />
+            </button>
           </div>
         )}
       </div>
@@ -331,8 +377,13 @@ export default function GarageScreen({ data, onClose, flash }) {
   )
 }
 
+/** Capped entrance stagger — beyond ~12 rows the delay stops growing so a
+    50-item page never takes a second and a half to finish appearing. */
+const staggerDelay = (i) => `${Math.min(i, 12) * 22}ms`
+
 function VehicleRow({
   v,
+  index,
   t,
   fmt,
   garageLabel,
@@ -408,80 +459,70 @@ function VehicleRow({
   ].filter(Boolean)
 
   return (
-    <div className="border-b border-white/5 flex-shrink-0">
-      {/* Row */}
-      <div
-        onClick={onToggle}
-        className={`flex items-center gap-[14px] px-5 py-[14px] cursor-pointer transition-colors hover:bg-white/[0.04] ${
-          expanded ? "bg-white/[0.04]" : ""
-        }`}
-      >
-        <div className="w-[86px] h-[50px] rounded-lg border border-white/[0.08] thumb-stripes flex items-center justify-center flex-shrink-0 text-[20px] font-bold text-white/[0.22] overflow-hidden relative">
-          {v.pinned && (
-            <span className="absolute top-1 left-1 text-accent-text bg-accent rounded-[4px] p-[3px]">
-              <Icon name="star" className="w-[9px] h-[9px] fill-current" strokeWidth={1.5} />
-            </span>
-          )}
-          {v.image ? (
-            <img
-              src={v.image}
-              alt=""
-              className="w-full h-full object-contain"
-              onError={(e) => (e.target.style.display = "none")}
-            />
-          ) : (
-            initials(v.name)
-          )}
-        </div>
-
-        <div className="flex flex-col gap-[7px] flex-1 min-w-0">
-          <div className="text-[14.5px] font-semibold whitespace-nowrap overflow-hidden text-ellipsis">{v.name}</div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center h-[21px] px-[7px] font-mono text-[11px] font-semibold text-black bg-white rounded-[6px] whitespace-nowrap">
-              {v.plate}
-            </span>
-            {vehicleType === "car" && v.speedClass && (
-              <span className="inline-flex items-center h-[21px] px-[7px] text-[11px] font-bold text-white/90 border border-white/[0.22] rounded-[6px] whitespace-nowrap bg-white/[0.06]">
-                {v.speedClassLabel || v.speedClass}
+    <div
+      className={`ox-card animate-rise overflow-hidden ${expanded ? "is-active" : ""}`}
+      style={{ animationDelay: staggerDelay(index) }}
+    >
+      {/* Summary row — thumbnail, identity, state, chevron. Pinned is carried by
+          the star on the thumbnail and expanded by the card's own active skin,
+          so the row needs no left marker. */}
+      <div onClick={onToggle} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-stretch cursor-pointer">
+        <div className="flex items-center pl-4 py-3">
+          <div className="w-[86px] h-[50px] rounded-[7px] border border-ox-border-light thumb-stripes flex items-center justify-center flex-shrink-0 text-[19px] font-bold text-ox-dim overflow-hidden relative">
+            {v.pinned && (
+              <span className="absolute top-1 left-1 z-[1] text-accent-text bg-accent rounded-[4px] p-[3px] leading-none">
+                <Icon name="star" className="w-[9px] h-[9px] fill-current" strokeWidth={1.5} />
               </span>
             )}
-            {v.financed && (
-              <span className="inline-flex items-center h-[21px] gap-[5px] text-[12px] font-medium text-white/55 whitespace-nowrap">
-                <span className="w-[5px] h-[5px] rounded-full bg-white/55 inline-block" />
-                {t("vehicleFinanced")}
-              </span>
-            )}
-            {v.sharedAccess && (
-              <span className="inline-flex items-center h-[21px] px-[7px] text-[11px] font-medium text-white/45 border border-white/[0.14] rounded-[6px] whitespace-nowrap">
-                {t("sharedVehicle")}
-              </span>
-            )}
-            {needsService && (
-              <span className="inline-flex items-center h-[21px] px-[7px] text-[11px] font-medium text-white/45 border border-white/[0.14] rounded-[6px] whitespace-nowrap">
-                {t("vehicleNeedsService")}
-              </span>
+            {v.image ? (
+              <img
+                src={v.image}
+                alt=""
+                className="w-full h-full object-contain"
+                onError={(e) => (e.target.style.display = "none")}
+              />
+            ) : (
+              initials(v.name)
             )}
           </div>
         </div>
 
-        <div className="flex items-center gap-3 flex-shrink-0">
-          {here && (
-            <span className="inline-flex items-center h-[22px] px-[10px] text-[11.5px] font-semibold text-accent-text bg-accent rounded-[6px] whitespace-nowrap">
-              {garageLabel}
-            </span>
-          )}
+        <div className="flex flex-col gap-[7px] min-w-0 px-3.5 py-3 justify-center">
+          <div className="text-[14.5px] font-bold text-ox-bright truncate leading-[1.2]">{v.name}</div>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="ox-plate">{v.plate}</span>
+            {vehicleType === "car" && v.speedClass && (
+              <span className="inline-flex items-center h-[22px] px-[7px] text-[11px] font-bold text-ox-subtle border border-ox-border-light rounded-[6px] bg-ox-elevated whitespace-nowrap">
+                {v.speedClassLabel || v.speedClass}
+              </span>
+            )}
+            {v.financed && (
+              <span className="inline-flex items-center h-[22px] gap-[5px] text-[11.5px] font-medium text-ox-muted whitespace-nowrap">
+                <span className="w-[5px] h-[5px] rounded-full bg-ox-muted inline-block" />
+                {t("vehicleFinanced")}
+              </span>
+            )}
+            {v.sharedAccess && (
+              <span className="inline-flex items-center h-[22px] px-[7px] text-[11px] font-medium text-ox-muted border border-ox-border rounded-[6px] whitespace-nowrap">
+                {t("sharedVehicle")}
+              </span>
+            )}
+            {needsService && (
+              <span className="ox-pill ox-pill-warn !h-[22px] !py-0">{t("vehicleNeedsService")}</span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 flex-shrink-0 pr-4 py-3">
+          {here && <span className="ox-chip-bright max-w-[150px] truncate">{garageLabel}</span>}
           {(elsewhere || out) && (
-            <span className="text-[12px] font-medium text-white/50 whitespace-nowrap">
+            <span className="text-[12px] font-semibold text-ox-muted whitespace-nowrap">
               {out ? t("vehicleNotInGarage") : v.location}
             </span>
           )}
-          {impounded && (
-            <span className="inline-flex items-center h-[22px] px-[10px] text-[11.5px] font-semibold text-white border border-white/[0.35] rounded-[6px] whitespace-nowrap bg-white/[0.06]">
-              {t("impound")}
-            </span>
-          )}
+          {impounded && <span className="ox-pill ox-pill-danger">{t("impound")}</span>}
           <motion.span
-            className="text-white/45 inline-flex"
+            className="text-ox-dim inline-flex"
             animate={{ rotate: expanded ? 180 : 0 }}
             transition={{ duration: 0.18 }}
           >
@@ -490,7 +531,8 @@ function VehicleRow({
         </div>
       </div>
 
-      {/* Expanded */}
+      {/* Expanded detail — steps down to the chrome surface so it reads as
+          recessed inside the card rather than as a second card. */}
       <AnimatePresence initial={false}>
         {expanded && (
           <motion.div
@@ -500,77 +542,86 @@ function VehicleRow({
             transition={{ duration: 0.18, ease: "easeOut" }}
             className="overflow-hidden"
           >
-            <div className="bg-white/[0.02] border-t border-white/[0.05] divide-y divide-white/[0.05]">
+            <div className="bg-ox-bg border-t border-ox-border divide-y divide-ox-border">
               <VehicleStatsPanel
-                className="[&>*:first-child]:pl-5 [&>*:last-child]:pr-5"
                 fuel={v.fuel}
                 engine={v.engine}
                 body={v.body}
                 labels={{ fuel: t("fuel"), engine: t("engine"), body: t("body"), low: t("statLow") }}
               />
 
-              {features?.mileage && (
-                <DetailRow label={t("mileage")} mono>
-                  {Math.round(v.mileage || 0)} km
-                </DetailRow>
-              )}
-
-              {features?.vehicleMods && (v.performanceMods || []).map((mod) => (
-                <DetailRow key={mod.id} label={mod.label}>
-                  {mod.value}
-                </DetailRow>
-              ))}
-
-              {vehicleType === "car" && v.speedClass && (
-                <DetailRow label={t("vehicleClass")}>{v.speedClassLabel || v.speedClass}</DetailRow>
-              )}
+              {/* Mileage, class and every performance mod share one 3-up grid
+                  so the spec sheet stays three rows instead of seven bands. */}
+              <SpecGrid
+                items={[
+                  features?.mileage && {
+                    key: "mileage",
+                    label: t("mileage"),
+                    value: `${Math.round(v.mileage || 0)} km`,
+                    mono: true,
+                  },
+                  vehicleType === "car" &&
+                    v.speedClass && {
+                      key: "class",
+                      label: t("vehicleClass"),
+                      value: v.speedClassLabel || v.speedClass,
+                    },
+                  ...(features?.vehicleMods
+                    ? (v.performanceMods || []).map((mod) => ({
+                        key: mod.id,
+                        label: mod.label,
+                        value: mod.value,
+                      }))
+                    : []),
+                ]}
+              />
 
               {impounded && (
-                <div className="flex flex-col gap-3 px-5 py-3.5">
-                  <span className="text-[12.5px] font-semibold text-white/75">{t("impoundInformation")}</span>
+                <div className="flex flex-col gap-3 px-5 py-4">
+                  <span className="text-[12.5px] font-bold text-ox-subtle">{t("impoundInformation")}</span>
 
-                  <div className="flex flex-col gap-[7px] text-[12.5px]">
+                  <div className="flex flex-col gap-2 text-[12.5px]">
                     <div className="flex items-start justify-between gap-4">
-                      <span className="text-white/45 flex-shrink-0">{t("impoundedReason")}</span>
-                      <span className="font-medium text-white/70 text-right">{imp.reason || t("impoundNoReason")}</span>
+                      <span className="text-ox-muted flex-shrink-0">{t("impoundedReason")}</span>
+                      <span className="font-semibold text-ox-subtle text-right">{imp.reason || t("impoundNoReason")}</span>
                     </div>
                     {imp.by && (
                       <div className="flex items-center justify-between gap-4">
-                        <span className="text-white/45 flex-shrink-0">{t("impoundedBy")}</span>
-                        <span className="font-medium text-white/70">{imp.by}</span>
+                        <span className="text-ox-muted flex-shrink-0">{t("impoundedBy")}</span>
+                        <span className="font-semibold text-ox-subtle">{imp.by}</span>
                       </div>
                     )}
                     {imp.fee > 0 && (
                       <div className="flex items-center justify-between gap-4">
-                        <span className="text-white/45 flex-shrink-0">{t("impoundCost")}</span>
-                        <span className="font-mono font-medium text-white/80">{fmt.money(imp.fee)}</span>
+                        <span className="text-ox-muted flex-shrink-0">{t("impoundCost")}</span>
+                        <span className="font-mono font-bold text-ox-subtle tabular-nums">{fmt.money(imp.fee)}</span>
                       </div>
                     )}
                     <div className="flex items-center justify-between gap-4">
-                      <span className="text-white/45 flex-shrink-0">{t("impoundAvailable")}</span>
-                      <span className={`font-medium ${(imp.availableAt || 0) > now ? "font-mono text-white/70" : "text-white/80"}`}>
+                      <span className="text-ox-muted flex-shrink-0">{t("impoundAvailable")}</span>
+                      <span
+                        className={`font-semibold text-ox-subtle ${(imp.availableAt || 0) > now ? "font-mono tabular-nums" : ""}`}
+                      >
                         {(imp.availableAt || 0) > now ? fmt.dateTime(imp.availableAt) : t("impoundAvailableImmediately")}
                       </span>
                     </div>
                   </div>
 
                   {impoundLocked && !imp.retrievable ? (
-                    <div className="px-3 py-2 rounded-[9px] bg-white/[0.03] border border-white/[0.08] text-[12px] leading-relaxed text-white/50">
-                      {t("impoundCollectionContact", imp.by || t("impound"))}
-                    </div>
+                    <div className="ox-note">{t("impoundCollectionContact", imp.by || t("impound"))}</div>
                   ) : !impoundLocked ? (
-                    <div className="px-3 py-2 rounded-[9px] bg-accent/[0.08] border border-accent/[0.22] text-[12px] leading-relaxed text-white/70">
-                      {t("impoundPlayerCanCollect")}
-                    </div>
+                    <div className="ox-note-success">{t("impoundPlayerCanCollect")}</div>
                   ) : null}
                 </div>
               )}
 
               {financeBlocked && here && (
-                <div className="px-5 py-[10px] text-[12px] text-white/50">{t("vehicleFinancedBlocked")}</div>
+                <div className="px-5 py-3">
+                  <div className="ox-note-warn">{t("vehicleFinancedBlocked")}</div>
+                </div>
               )}
 
-              <div className="flex flex-wrap items-center gap-2 px-5 py-3.5">
+              <div className="flex flex-wrap items-center gap-2 px-4 py-3.5">
                 {primaryLabel && (
                   <PrimaryButton small onClick={primaryAction}>
                     {primaryLabel}
@@ -616,7 +667,7 @@ export function RenameModal({ vehicle, t, onClose, onSaved }) {
     if (!vehicle || busy) return
     setBusy(true)
     const resp = await fetchNui(
-      "nex:renameVehicle",
+      "nexdev_garages:nui:rename-vehicle",
       { plate: vehicle.plate, nickname: nickname.trim() },
       {
         ok: true,
@@ -642,10 +693,11 @@ export function RenameModal({ vehicle, t, onClose, onSaved }) {
     <Modal
       open={!!vehicle}
       onClose={onClose}
+      icon="pencil"
       title={t("renameVehicle")}
       footer={
         <>
-          <PrimaryButton onClick={save} className={busy ? "opacity-40 pointer-events-none" : ""}>
+          <PrimaryButton onClick={save} disabled={busy}>
             {t("save")}
           </PrimaryButton>
           <OutlineButton muted onClick={onClose}>
@@ -657,12 +709,10 @@ export function RenameModal({ vehicle, t, onClose, onSaved }) {
       {vehicle && (
         <>
           <Field label={t("vehiclePlate")}>
-            <div className="h-10 flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[10px] font-mono text-[13px] font-semibold text-white/85">
-              {vehicle.plate}
-            </div>
+            <Readout mono>{vehicle.plate}</Readout>
           </Field>
 
-          <Field label={t("vehicleNickname")}>
+          <Field label={t("vehicleNickname")} hint={t("renameVehicleHint")}>
             <TextInput
               value={nickname}
               onChange={setNickname}
@@ -670,8 +720,6 @@ export function RenameModal({ vehicle, t, onClose, onSaved }) {
               onKeyDown={(e) => e.key === "Enter" && save()}
             />
           </Field>
-
-          <div className="text-[12px] text-white/45 leading-relaxed">{t("renameVehicleHint")}</div>
         </>
       )}
     </Modal>
@@ -693,7 +741,7 @@ export function TransferModal({ vehicle, garageId, onClose, onDone, t, fmt, tran
       setTab(transfers?.betweenGarages ? "garage" : "player")
       return
     }
-    fetchNui("nex:getTransferOptions", { plate: vehicle.plate }, mockTransferOptions).then((opts) => {
+    fetchNui("nexdev_garages:nui:get-transfer-options", { plate: vehicle.plate }, mockTransferOptions).then((opts) => {
       setOptions(opts)
       if (vehicle.state === "elsewhere" && garageId) {
         const canSendHere = (opts?.garages || []).some((g) => g.id === garageId && !g.current)
@@ -705,7 +753,7 @@ export function TransferModal({ vehicle, garageId, onClose, onDone, t, fmt, tran
   const confirm = async () => {
     if (!target || busy) return
     setBusy(true)
-    const cb = tab === "garage" ? "nex:transferGarage" : "nex:transferPlayer"
+    const cb = tab === "garage" ? "nexdev_garages:nui:transfer-garage" : "nexdev_garages:nui:transfer-player"
     const body =
       tab === "garage" ? { plate: vehicle.plate, toGarageId: target } : { plate: vehicle.plate, targetId: Number(target) }
     const resp = await fetchNui(cb, body, { ok: true, notice: t("vehicleTransferSuccessGeneral") })
@@ -728,10 +776,11 @@ export function TransferModal({ vehicle, garageId, onClose, onDone, t, fmt, tran
     <Modal
       open={!!vehicle}
       onClose={onClose}
+      icon="swap"
       title={bothEnabled ? t("transferToGarageOrPlayer") : tab === "garage" ? t("transferToGarage") : t("transferToPlayer")}
       footer={
         <>
-          <PrimaryButton onClick={confirm} className={!target || busy ? "opacity-40 pointer-events-none" : ""}>
+          <PrimaryButton onClick={confirm} disabled={!target || busy}>
             {t("vehicleTransfer")}
             {transfers?.cost > 0 && tab === "garage" ? ` · ${fmt.money(transfers.cost)}` : ""}
           </PrimaryButton>
@@ -743,28 +792,24 @@ export function TransferModal({ vehicle, garageId, onClose, onDone, t, fmt, tran
     >
       {vehicle && (
         <>
-          <div className="flex flex-col gap-[7px]">
-            <span className="text-[12.5px] font-medium text-white/65">{t("vehiclePlate")}</span>
-            <div className="h-10 flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[10px] font-mono text-[13px] font-semibold text-white/85">
-              {vehicle.plate}
-            </div>
-          </div>
+          <Field label={t("vehiclePlate")}>
+            <Readout mono>{vehicle.plate}</Readout>
+          </Field>
 
           {bothEnabled && (
-            <div className="flex gap-1 p-1 bg-white/[0.04] border border-white/[0.08] rounded-[10px]">
+            <div className="ox-seg w-full">
               {["garage", "player"].map((k) => (
-                <div
+                <button
                   key={k}
+                  type="button"
                   onClick={() => {
                     setTab(k)
                     setTarget("")
                   }}
-                  className={`flex-1 h-8 flex items-center justify-center rounded-[7px] text-[12.5px] font-medium cursor-pointer transition-colors ${
-                    tab === k ? "bg-accent text-accent-text font-semibold" : "text-white/60 hover:text-white"
-                  }`}
+                  className={`ox-seg-btn flex-1 ${tab === k ? "is-active" : ""}`}
                 >
                   {k === "garage" ? t("garage") : t("player")}
-                </div>
+                </button>
               ))}
             </div>
           )}
@@ -780,7 +825,7 @@ export function TransferModal({ vehicle, garageId, onClose, onDone, t, fmt, tran
                 ))}
               </Select>
             ) : (
-              <div className="text-[12.5px] text-white/45 text-center py-2">{t("noAvailableGarages")}</div>
+              <div className="ox-note justify-center">{t("noAvailableGarages")}</div>
             )
           ) : players.length ? (
             <Select value={target} onChange={setTarget}>
@@ -792,7 +837,7 @@ export function TransferModal({ vehicle, garageId, onClose, onDone, t, fmt, tran
               ))}
             </Select>
           ) : (
-            <div className="text-[12.5px] text-white/45 text-center py-2">{t("noPlayersOnline")}</div>
+            <div className="ox-note justify-center">{t("noPlayersOnline")}</div>
           )}
         </>
       )}
@@ -804,13 +849,13 @@ export function TransferModal({ vehicle, garageId, onClose, onDone, t, fmt, tran
 function ShareAvatar({ name, online }) {
   return (
     <div className="relative flex-shrink-0">
-      <div className="w-9 h-9 rounded-full bg-white/[0.06] border border-white/[0.10] flex items-center justify-center text-[11px] font-bold text-white/60">
+      <div className="w-9 h-9 rounded-full bg-ox-elevated border border-ox-border-light flex items-center justify-center text-[11px] font-bold text-ox-muted">
         {initials(name)}
       </div>
       {online != null && (
         <span
-          className={`absolute -bottom-px -right-px w-[10px] h-[10px] rounded-full border-2 border-modal ${
-            online ? "bg-emerald-400" : "bg-white/25"
+          className={`absolute -bottom-px -right-px w-[10px] h-[10px] rounded-full border-2 border-ox-card ${
+            online ? "bg-emerald-400" : "bg-ox-border-bright"
           }`}
         />
       )}
@@ -821,14 +866,14 @@ function ShareAvatar({ name, online }) {
 /** Bordered list section with a header row and count badge. */
 function ShareSection({ title, count, children }) {
   return (
-    <div className="border border-white/[0.08] rounded-[12px] overflow-hidden">
-      <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-white/[0.03] border-b border-white/[0.06]">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-white/50">{title}</span>
-        <span className="inline-flex items-center justify-center min-w-[22px] h-[18px] px-1.5 rounded-[6px] bg-white/[0.07] font-mono text-[10.5px] font-semibold text-white/60">
+    <div className="rounded-[9px] border border-ox-border overflow-hidden">
+      <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-ox-bg border-b border-ox-border">
+        <span className="text-[12.5px] font-semibold text-ox-subtle">{title}</span>
+        <span className="inline-flex items-center justify-center min-w-[22px] h-[18px] px-1.5 rounded-[6px] bg-ox-card border border-ox-border-light font-mono text-[10.5px] font-bold text-ox-muted tabular-nums">
           {count}
         </span>
       </div>
-      <div className="divide-y divide-white/[0.05] max-h-[230px] overflow-y-auto">{children}</div>
+      <div className="divide-y divide-ox-border bg-ox-card max-h-[230px] overflow-y-auto">{children}</div>
     </div>
   )
 }
@@ -842,7 +887,7 @@ export function ShareModal({ vehicle, onClose, onDone, t }) {
       setOptions(null)
       return
     }
-    fetchNui("nex:getShareOptions", { plate: vehicle.plate }, mockShareOptions).then(setOptions)
+    fetchNui("nexdev_garages:nui:get-share-options", { plate: vehicle.plate }, mockShareOptions).then(setOptions)
   }, [vehicle])
 
   React.useEffect(() => {
@@ -857,7 +902,7 @@ export function ShareModal({ vehicle, onClose, onDone, t }) {
     }
     setBusy(true)
     const resp = await fetchNui(
-      "nex:updateVehicleShare",
+      "nexdev_garages:nui:update-vehicle-share",
       { plate: vehicle.plate, identifier, add },
       {
         ok: true,
@@ -890,6 +935,7 @@ export function ShareModal({ vehicle, onClose, onDone, t }) {
     <Modal
       open={!!vehicle}
       onClose={onClose}
+      icon="users"
       title={t("shareVehicle")}
       width={440}
       footer={
@@ -901,19 +947,17 @@ export function ShareModal({ vehicle, onClose, onDone, t }) {
       {vehicle && (
         <div className="flex flex-col gap-4">
           {/* Vehicle identity */}
-          <div className="flex items-center justify-between gap-3 px-4 py-3 bg-white/[0.03] border border-white/[0.08] rounded-[12px]">
-            <span className="text-[13.5px] font-semibold truncate min-w-0">{vehicle.name}</span>
-            <span className="inline-flex items-center h-[21px] px-[7px] font-mono text-[11px] font-semibold text-black bg-white rounded-[6px] whitespace-nowrap flex-shrink-0">
-              {vehicle.plate}
-            </span>
+          <div className="ox-card-static flex items-center justify-between gap-3 px-4 py-3">
+            <span className="text-[13.5px] font-bold text-ox-bright truncate min-w-0">{vehicle.name}</span>
+            <span className="ox-plate flex-shrink-0">{vehicle.plate}</span>
           </div>
 
           {/* Access slots meter */}
           {maxShares > 0 && (
             <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-white/45">
+              <div className="flex items-center justify-between text-[12.5px] font-medium text-ox-muted">
                 <span>{t("shareAccessSlots")}</span>
-                <span className={`font-mono tabular-nums ${slotsFull ? "text-white/80" : ""}`}>
+                <span className={`font-mono tabular-nums ${slotsFull ? "text-accent" : ""}`}>
                   {sharedPlayers.length} / {maxShares}
                 </span>
               </div>
@@ -921,43 +965,37 @@ export function ShareModal({ vehicle, onClose, onDone, t }) {
                 {Array.from({ length: maxShares }, (_, i) => (
                   <div
                     key={i}
-                    className={`h-[5px] flex-1 rounded-full ${
-                      i < sharedPlayers.length ? "bg-accent" : "bg-white/[0.10]"
-                    }`}
+                    className={`h-[5px] flex-1 rounded-full ${i < sharedPlayers.length ? "bg-accent" : "bg-ox-elevated"}`}
                   />
                 ))}
               </div>
             </div>
           )}
 
-          {options?.impounded && (
-            <div className="text-[12px] font-medium text-amber-200/90 border border-amber-400/25 bg-amber-500/10 rounded-md px-3 py-2">
-              {t("vehicleShareImpounded")}
-            </div>
-          )}
+          {options?.impounded && <div className="ox-note-warn">{t("vehicleShareImpounded")}</div>}
 
           <ShareSection title={t("currentlyShared")} count={sharedPlayers.length}>
             {sharedPlayers.length === 0 ? (
-              <div className="text-[12.5px] text-white/40 text-center px-4 py-5">{t("noSharedPlayers")}</div>
+              <div className="text-[12.5px] font-medium text-ox-dim text-center px-4 py-5">{t("noSharedPlayers")}</div>
             ) : (
               sharedPlayers.map((p) => (
                 <div key={p.identifier} className="flex items-center gap-3 px-4 py-2.5">
                   <ShareAvatar name={p.name || p.identifier} online={p.online} />
                   <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-                    <span className="text-[13px] font-medium truncate">{p.name || p.identifier}</span>
-                    <span className="text-[11px] text-white/40">
+                    <span className="text-[13px] font-semibold text-ox-subtle truncate">{p.name || p.identifier}</span>
+                    <span className="text-[11px] text-ox-muted">
                       {p.online ? t("online") : t("offline")}
-                      {p.online && p.nearby && <span className="text-white/30"> · {t("shareNearby")}</span>}
+                      {p.online && p.nearby && <span className="text-ox-dim"> · {t("shareNearby")}</span>}
                     </span>
                   </div>
-                  <OutlineButton
-                    small
-                    muted
+                  <button
+                    type="button"
                     onClick={() => toggleShare(p.identifier, false)}
-                    className={busy ? "opacity-40 pointer-events-none" : ""}
+                    disabled={busy}
+                    className="ox-btn-mini-danger"
                   >
                     {t("removeShare")}
-                  </OutlineButton>
+                  </button>
                 </div>
               ))
             )}
@@ -966,30 +1004,31 @@ export function ShareModal({ vehicle, onClose, onDone, t }) {
           {canAdd && (
             <ShareSection title={t("shareNearbyPlayers")} count={nearbyToAdd.length}>
               {nearbyToAdd.length === 0 ? (
-                <div className="text-[12.5px] text-white/40 text-center px-4 py-5">{t("noPlayersOnline")}</div>
+                <div className="text-[12.5px] font-medium text-ox-dim text-center px-4 py-5">{t("noPlayersOnline")}</div>
               ) : (
                 nearbyToAdd.map((p) => (
                   <div key={p.id || p.identifier} className="flex items-center gap-3 px-4 py-2.5">
                     <ShareAvatar name={p.name || `ID ${p.id}`} />
                     <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-                      <span className="text-[13px] font-medium truncate">{p.name || `ID ${p.id}`}</span>
-                      <span className="font-mono text-[11px] text-white/40">ID {p.id}</span>
+                      <span className="text-[13px] font-semibold text-ox-subtle truncate">{p.name || `ID ${p.id}`}</span>
+                      <span className="font-mono text-[11px] text-ox-muted">ID {p.id}</span>
                     </div>
-                    <OutlineButton
-                      small
+                    <button
+                      type="button"
                       onClick={() => toggleShare(p.identifier, true)}
-                      className={busy || slotsFull ? "opacity-40 pointer-events-none" : ""}
+                      disabled={busy || slotsFull}
+                      className="ox-btn-mini"
                     >
                       <Icon name="plus" className="w-3.5 h-3.5" />
                       {t("addShare")}
-                    </OutlineButton>
+                    </button>
                   </div>
                 ))
               )}
             </ShareSection>
           )}
 
-          <div className="text-[12px] text-white/45 leading-relaxed">{t("shareAccessHint")}</div>
+          <div className="ox-hint">{t("shareAccessHint")}</div>
         </div>
       )}
     </Modal>
@@ -1008,14 +1047,14 @@ export function SellModal({ vehicle, onClose, onDone, t, fmt }) {
       setPrice("")
       return
     }
-    fetchNui("nex:getShareOptions", { plate: vehicle.plate }, { players: [] }).then((opts) => setPlayers(opts.players || []))
+    fetchNui("nexdev_garages:nui:get-share-options", { plate: vehicle.plate }, { players: [] }).then((opts) => setPlayers(opts.players || []))
   }, [vehicle])
 
   const confirm = async () => {
     if (!vehicle || busy || !targetId || !price) return
     setBusy(true)
     const resp = await fetchNui(
-      "nex:sellVehicle",
+      "nexdev_garages:nui:sell-vehicle",
       { plate: vehicle.plate, targetId: Number(targetId), price: Number(price) },
       { ok: true, pending: true, notice: t("vehicleSellOfferSent") }
     )
@@ -1030,10 +1069,11 @@ export function SellModal({ vehicle, onClose, onDone, t, fmt }) {
     <Modal
       open={!!vehicle}
       onClose={onClose}
+      icon="dollar"
       title={t("sellVehicle")}
       footer={
         <>
-          <PrimaryButton onClick={confirm} className={!targetId || !price || busy ? "opacity-40 pointer-events-none" : ""}>
+          <PrimaryButton onClick={confirm} disabled={!targetId || !price || busy}>
             {t("sellVehicle")}
           </PrimaryButton>
           <OutlineButton muted onClick={onClose}>
@@ -1045,9 +1085,7 @@ export function SellModal({ vehicle, onClose, onDone, t, fmt }) {
       {vehicle && (
         <>
           <Field label={t("vehiclePlate")}>
-            <div className="h-10 flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[10px] font-mono text-[13px] font-semibold text-white/85">
-              {vehicle.plate}
-            </div>
+            <Readout mono>{vehicle.plate}</Readout>
           </Field>
           <Field label={t("player")}>
             <Select value={targetId} onChange={setTargetId}>
@@ -1060,7 +1098,7 @@ export function SellModal({ vehicle, onClose, onDone, t, fmt }) {
             </Select>
           </Field>
           <Field label={t("sellPrice")}>
-            <TextInput value={price} onChange={setPrice} placeholder="0" />
+            <TextInput value={price} onChange={setPrice} placeholder="0" mono />
           </Field>
         </>
       )}

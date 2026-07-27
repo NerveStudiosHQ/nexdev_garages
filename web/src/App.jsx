@@ -103,7 +103,7 @@ export default function App() {
 
   const closeCineModal = useCallback(() => {
     setCineModal(null)
-    fetchNui("nex:cinematicModalClosed")
+    fetchNui("nexdev_garages:nui:cinematic-modal-closed")
   }, [])
 
   // Apply the config-driven accent color whenever a screen opens
@@ -120,43 +120,43 @@ export default function App() {
   const close = useCallback(() => {
     setView(null)
     setToast(null)
-    fetchNui("nex:close")
+    fetchNui("nexdev_garages:nui:close")
   }, [])
 
-  useNuiEvent("nex:openGarage", (data) => setView({ type: "garage", data }))
-  useNuiEvent("nex:openSpawner", (data) => setView({ type: "spawner", data }))
-  useNuiEvent("nex:openImpoundLot", (data) => setView({ type: "impoundLot", data }))
-  useNuiEvent("nex:openPrivateGarages", (data) => setView({ type: "privGarages", data }))
-  useNuiEvent("nex:openCustomGarages", (data) => setView({ type: "customGarages", data }))
-  useNuiEvent("nex:openAuditLog", (data) => setView({ type: "auditLog", data }))
-  useNuiEvent("nex:openPlateModal", (data) => setView({ type: "plate", data }))
-  useNuiEvent("nex:openSellOffer", (data) => setView({ type: "sellOffer", data }))
-  useNuiEvent("nex:sellOfferEnded", () => setView((v) => (v?.type === "sellOffer" ? null : v)))
-  useNuiEvent("nex:cinematicUpdate", (data) => setView({ type: "cinematic", data }))
-  useNuiEvent("nex:cinematicClose", () => {
+  useNuiEvent("nexdev_garages:nui:open-garage", (data) => setView({ type: "garage", data }))
+  useNuiEvent("nexdev_garages:nui:open-spawner", (data) => setView({ type: "spawner", data }))
+  useNuiEvent("nexdev_garages:nui:open-impound-lot", (data) => setView({ type: "impoundLot", data }))
+  useNuiEvent("nexdev_garages:nui:open-private-garages", (data) => setView({ type: "privGarages", data }))
+  useNuiEvent("nexdev_garages:nui:open-custom-garages", (data) => setView({ type: "customGarages", data }))
+  useNuiEvent("nexdev_garages:nui:open-audit-log", (data) => setView({ type: "auditLog", data }))
+  useNuiEvent("nexdev_garages:nui:open-plate-modal", (data) => setView({ type: "plate", data }))
+  useNuiEvent("nexdev_garages:nui:open-sell-offer", (data) => setView({ type: "sellOffer", data }))
+  useNuiEvent("nexdev_garages:nui:sell-offer-ended", () => setView((v) => (v?.type === "sellOffer" ? null : v)))
+  useNuiEvent("nexdev_garages:nui:cinematic-update", (data) => setView({ type: "cinematic", data }))
+  useNuiEvent("nexdev_garages:nui:cinematic-close", () => {
     setCineActions(null)
     setCineModal(null)
     setView((v) => (v?.type === "cinematic" ? null : v))
   })
-  useNuiEvent("nex:cinematicActions", (data) => setCineActions(data?.open ? data : null))
-  useNuiEvent("nex:cinematicModal", (data) => setCineModal(data))
-  useNuiEvent("nex:cinematicWipe", (data) => {
+  useNuiEvent("nexdev_garages:nui:cinematic-actions", (data) => setCineActions(data?.open ? data : null))
+  useNuiEvent("nexdev_garages:nui:cinematic-modal", (data) => setCineModal(data))
+  useNuiEvent("nexdev_garages:nui:cinematic-wipe", (data) => {
     applyUiTheme(data?.ui) // the wipe renders before any view carries the theme
     setWipe(Date.now())
   })
-  useNuiEvent("nex:close", () => {
+  useNuiEvent("nexdev_garages:nui:close", () => {
     setView(null)
     setToast(null)
     setHidden(false)
     setCineActions(null)
     setCineModal(null)
   })
-  useNuiEvent("nex:hide", () => setHidden(true))
-  useNuiEvent("nex:toast", (data) => {
+  useNuiEvent("nexdev_garages:nui:hide", () => setHidden(true))
+  useNuiEvent("nexdev_garages:nui:toast", (data) => {
     if (data?.text) flash(data.text)
   })
 
-  useNuiEvent("nex:show", () => setHidden(false))
+  useNuiEvent("nexdev_garages:nui:show", () => setHidden(false))
 
   useEffect(() => {
     const onKey = (e) => {
@@ -190,12 +190,12 @@ export default function App() {
   return (
     <div
       id="nex-app-root"
-      className={`w-full h-full flex items-center justify-center text-white overflow-hidden relative ${
+      className={`w-full h-full flex items-center justify-center font-sans text-ox-text overflow-hidden relative ${
         isBrowser ? "browser-bg" : ""
       } ${hidden ? "invisible pointer-events-none" : ""}`}
     >
       {isBrowser && !view && (
-        <div className="text-white/40 text-[13px] font-medium">
+        <div className="text-ox-dim text-[13px] font-medium">
           Press 1 — Garage · 2 — Job Spawner · 3 — Impound Modal · 4 — Private Garages · 5 — Plate Modal · 6 — Custom
           Garages · 7 — Sell Offer · 8 — Cinematic · 9 — Garage Log
         </div>

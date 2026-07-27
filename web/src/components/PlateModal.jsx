@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react"
 import { fetchNui } from "../lib/nui"
 import { makeT } from "../lib/format"
-import { Modal, PrimaryButton, OutlineButton, Field, TextInput } from "./ui"
+import { Modal, PrimaryButton, OutlineButton, Field, TextInput, Readout } from "./ui"
 
 /** /vplate admin flow: change a vehicle's plate. */
 export default function PlateModal({ open, data, onClose, flash }) {
@@ -19,7 +19,7 @@ export default function PlateModal({ open, data, onClose, flash }) {
     const plate = newPlate.trim().toUpperCase()
     if (!plate || plate.length > 8 || busy) return
     setBusy(true)
-    const resp = await fetchNui("nex:plateConfirm", { plate: data.plate, newPlate: plate }, { ok: true })
+    const resp = await fetchNui("nexdev_garages:nui:plate-confirm", { plate: data.plate, newPlate: plate }, { ok: true })
     setBusy(false)
     if (resp.ok) onClose()
     else if (resp.notice) flash(resp.notice)
@@ -29,10 +29,11 @@ export default function PlateModal({ open, data, onClose, flash }) {
     <Modal
       open={open}
       onClose={onClose}
+      icon="pencil"
       title={t("changeVehiclePlate")}
       footer={
         <>
-          <PrimaryButton onClick={confirm} className={!newPlate.trim() || busy ? "opacity-40 pointer-events-none" : ""}>
+          <PrimaryButton onClick={confirm} disabled={!newPlate.trim() || busy}>
             {t("save")}
           </PrimaryButton>
           <OutlineButton muted onClick={onClose}>
@@ -42,9 +43,7 @@ export default function PlateModal({ open, data, onClose, flash }) {
       }
     >
       <Field label={t("vehiclePlate")}>
-        <div className="h-10 flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[10px] font-mono text-[13px] font-semibold text-white/85">
-          {data.plate}
-        </div>
+        <Readout mono>{data.plate}</Readout>
       </Field>
       <Field label={t("newPlate")}>
         <TextInput

@@ -1,20 +1,24 @@
 import React, { useMemo, useState } from "react"
+import { motion, AnimatePresence } from "motion/react"
 import { fetchNui } from "../lib/nui"
 import { makeFormatters, makeT } from "../lib/format"
 import { Panel, OutlineButton, EmptyState, Select } from "./ui"
 import { Icon } from "./icons"
 
+/* Action chips carry the only colour in the log, so the eye can scan by kind.
+   Each entry is a full pill skin (bg + text + border) rather than a bare text
+   colour — on the card surface a tinted word alone reads as an accident. */
 const ACTION_ACCENT = {
-  store: "text-white/80",
-  takeout: "text-white/80",
-  transfer_garage: "text-sky-200/90",
-  transfer_player: "text-sky-200/90",
-  repair: "text-emerald-200/90",
-  share_add: "text-violet-200/90",
-  share_remove: "text-violet-200/80",
-  sell: "text-amber-200/90",
-  auto_impound: "text-orange-200/90",
-  import_garages: "text-white/70",
+  store: "bg-ox-elevated text-ox-subtle border-ox-border-light",
+  takeout: "bg-ox-elevated text-ox-subtle border-ox-border-light",
+  transfer_garage: "bg-sky-500/12 text-sky-300 border-sky-400/35",
+  transfer_player: "bg-sky-500/12 text-sky-300 border-sky-400/35",
+  repair: "bg-emerald-500/12 text-emerald-300 border-emerald-400/35",
+  share_add: "bg-violet-500/12 text-violet-300 border-violet-400/35",
+  share_remove: "bg-violet-500/10 text-violet-300/80 border-violet-400/25",
+  sell: "bg-amber-500/12 text-amber-300 border-amber-400/35",
+  auto_impound: "bg-orange-500/12 text-orange-300 border-orange-400/35",
+  import_garages: "bg-ox-elevated text-ox-muted border-ox-border-light",
 }
 
 function actionLabel(t, action) {
@@ -64,7 +68,7 @@ export default function AuditLogScreen({ data, onClose, flash }) {
     if (busy) return
     setBusy(true)
     const resp = await fetchNui(
-      "nex:auditLog:refresh",
+      "nexdev_garages:nui:audit-log-refresh",
       {
         plate: (nextPlate || "").trim(),
         action: nextAction === "all" ? "" : nextAction,
@@ -95,14 +99,17 @@ export default function AuditLogScreen({ data, onClose, flash }) {
       footerLeft={`${filtered.length} / ${data.maxRows || entries.length} ${t("garageLogEntries")}`}
     >
       {/* Filters — same toolbar strip as GarageScreen */}
-      <div className="flex items-center gap-[10px] px-5 py-[14px] border-b border-white/[0.06] flex-shrink-0">
-        <div className="flex items-center gap-[10px] flex-1 min-w-0 bg-white/5 border border-white/10 rounded-[10px] px-[14px] h-10 focus-within:border-white/30 transition-colors">
-          <Icon name="search" className="w-4 h-4 text-white/40 flex-shrink-0" />
+      <div className="shrink-0 flex items-center gap-2.5 px-5 py-3.5 bg-ox-surface border-b border-ox-border">
+        <div className="relative flex-1 min-w-0">
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("garageLogSearch")}
-            className="bg-transparent border-none text-white font-sans text-[13.5px] font-medium w-full"
+            className="ox-input-slim !pl-9"
+          />
+          <Icon
+            name="search"
+            className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-ox-dim"
           />
         </div>
         <Select
@@ -122,29 +129,46 @@ export default function AuditLogScreen({ data, onClose, flash }) {
         </Select>
       </div>
 
-      <div className="flex items-center gap-[10px] px-5 py-[12px] border-b border-white/[0.06] bg-white/[0.015] flex-shrink-0">
-        <div className="flex items-center gap-[10px] flex-1 min-w-0 bg-white/5 border border-white/10 rounded-[10px] px-[14px] h-10 focus-within:border-white/30 transition-colors">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-white/40 flex-shrink-0">
-            {t("vehiclePlate")}
-          </span>
+      {/* Same surface as the search strip above so the field's darker chrome
+          actually reads as inset — on bg-ox-bg the input matched its own row. */}
+      <div className="shrink-0 flex items-center gap-2.5 px-5 py-3 bg-ox-surface border-b border-ox-border">
+        {/* Built like the search field rather than carrying an inline label:
+            the placeholder already says "plate", so a "Vehicle Plate" prefix
+            just crowded the box with near-duplicate text. */}
+        <div className="relative flex-1 min-w-0">
           <input
             value={plateFilter}
             onChange={(e) => setPlateFilter(e.target.value.toUpperCase())}
             onKeyDown={onPlateKey}
             placeholder={t("garageLogPlateFilter")}
-            className="bg-transparent border-none text-white font-mono text-[13px] font-semibold w-full uppercase"
+            // Value is mono (it's a plate code); the placeholder is prose, so it
+            // stays in the UI face — a monospaced sentence reads as clunky.
+            className="ox-input-slim !pl-9 !pr-9 font-mono font-bold placeholder:font-sans placeholder:font-normal"
           />
+          <Icon
+            name="car"
+            className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-ox-dim"
+          />
+          {plateFilter.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setPlateFilter("")
+                refresh("", actionFilter)
+              }}
+              aria-label={t("garageLogClear")}
+              className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md flex items-center justify-center text-ox-dim hover:text-accent hover:bg-ox-elevated transition-colors"
+            >
+              <Icon name="close" className="w-3 h-3" />
+            </button>
+          )}
         </div>
-        <OutlineButton
-          small
-          onClick={() => refresh(plateFilter, actionFilter)}
-          className={busy ? "opacity-40 pointer-events-none" : ""}
-        >
+        <OutlineButton size="toolbar" onClick={() => refresh(plateFilter, actionFilter)} disabled={busy}>
           {t("garageLogRefresh")}
         </OutlineButton>
         {(plateFilter || actionFilter !== "all") && (
           <OutlineButton
-            small
+            size="toolbar"
             muted
             onClick={() => {
               setPlateFilter("")
@@ -158,70 +182,81 @@ export default function AuditLogScreen({ data, onClose, flash }) {
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto min-h-0 flex flex-col">
-        {filtered.map((entry) => {
+      <div className="ox-body ox-stack flex-1 min-h-0 overflow-y-auto px-4 py-3.5 gap-2">
+        {filtered.map((entry, i) => {
           const expanded = expandedId === entry.id
+          const hasDetail = entry.detailRows?.length > 0 || entry.detailRaw
           return (
-            <div key={entry.id} className="border-b border-white/5 flex-shrink-0">
+            <div
+              key={entry.id}
+              style={{ animationDelay: `${Math.min(i, 12) * 18}ms` }}
+              className={`ox-card animate-rise overflow-hidden ${expanded ? "is-active" : ""}`}
+            >
               <div
-                onClick={() => setExpandedId(expanded ? null : entry.id)}
-                className={`flex items-center gap-[14px] px-5 py-[14px] cursor-pointer transition-colors hover:bg-white/[0.04] ${
-                  expanded ? "bg-white/[0.04]" : ""
-                }`}
+                onClick={() => hasDetail && setExpandedId(expanded ? null : entry.id)}
+                className={`flex items-center gap-3.5 px-4 py-3 ${hasDetail ? "cursor-pointer" : "cursor-default"}`}
               >
                 <div className="flex flex-col gap-[7px] flex-1 min-w-0">
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                     <span
-                      className={`inline-flex items-center h-[21px] px-[8px] text-[11px] font-semibold border border-white/[0.14] rounded-[6px] whitespace-nowrap capitalize ${
-                        ACTION_ACCENT[entry.action] || "text-white/70"
+                      className={`inline-flex items-center h-[22px] px-[8px] text-[11px] font-bold border rounded-[6px] whitespace-nowrap capitalize ${
+                        ACTION_ACCENT[entry.action] || "bg-ox-elevated text-ox-muted border-ox-border-light"
                       }`}
                     >
                       {actionLabel(t, entry.action)}
                     </span>
-                    {entry.plate && (
-                      <span className="inline-flex items-center h-[21px] px-[7px] font-mono text-[11px] font-semibold text-black bg-white rounded-[6px] whitespace-nowrap">
-                        {entry.plate}
-                      </span>
-                    )}
+                    {entry.plate && <span className="ox-plate">{entry.plate}</span>}
                   </div>
-                  <div className="flex items-center gap-2 text-[12px] text-white/45 font-medium min-w-0">
+                  <div className="flex items-center gap-2 text-[12px] text-ox-muted font-medium min-w-0">
                     <span className="truncate">{entry.actorName || "—"}</span>
                     {entry.garageId ? (
                       <>
-                        <span className="text-white/25">·</span>
+                        <span className="text-ox-dim">·</span>
                         <span className="truncate">{entry.garageId}</span>
                       </>
                     ) : null}
                   </div>
                 </div>
 
-                <div className="flex flex-col items-end gap-1 flex-shrink-0">
-                  <span className="text-[12px] font-medium text-white/55 whitespace-nowrap">
+                <div className="flex items-center gap-2.5 flex-shrink-0">
+                  <span className="font-mono text-[11.5px] font-semibold text-ox-muted whitespace-nowrap tabular-nums">
                     {entry.createdAt ? fmt.dateTime(entry.createdAt) : "—"}
                   </span>
-                  {(entry.detailRows?.length > 0 || entry.detailRaw) && (
-                    <span className="text-[11px] text-white/35">{expanded ? "▲" : "▼"}</span>
+                  {hasDetail && (
+                    <motion.span
+                      className="text-ox-dim inline-flex"
+                      animate={{ rotate: expanded ? 180 : 0 }}
+                      transition={{ duration: 0.18 }}
+                    >
+                      <Icon name="chevron-down" className="w-3 h-3" />
+                    </motion.span>
                   )}
                 </div>
               </div>
 
-              {expanded && (entry.detailRows?.length > 0 || entry.detailRaw) && (
-                <div className="px-5 pb-4 pt-0">
-                  <div className="rounded-[10px] border border-white/[0.08] bg-white/[0.02] px-3 py-1 divide-y divide-white/[0.05]">
-                    {(entry.detailRows || []).map((row) => (
-                      <div key={row.key} className="flex justify-between gap-3 text-[12.5px] py-2">
-                        <span className="text-white/45 font-medium">{detailLabel(t, row.key)}</span>
-                        <span className="font-mono font-semibold text-white/80 text-right break-all">
-                          {row.value}
-                        </span>
-                      </div>
-                    ))}
-                    {(!entry.detailRows || entry.detailRows.length === 0) && entry.detailRaw && (
-                      <div className="text-[12px] text-white/55 font-mono py-2 break-all">{entry.detailRaw}</div>
-                    )}
-                  </div>
-                </div>
-              )}
+              <AnimatePresence initial={false}>
+                {expanded && hasDetail && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.18, ease: "easeOut" }}
+                    className="overflow-hidden"
+                  >
+                    <div className="bg-ox-bg border-t border-ox-border px-4 divide-y divide-ox-border">
+                      {(entry.detailRows || []).map((row) => (
+                        <div key={row.key} className="flex justify-between gap-3 text-[12.5px] py-2.5">
+                          <span className="text-ox-muted font-medium flex-shrink-0">{detailLabel(t, row.key)}</span>
+                          <span className="font-mono font-bold text-ox-subtle text-right break-all">{row.value}</span>
+                        </div>
+                      ))}
+                      {(!entry.detailRows || entry.detailRows.length === 0) && entry.detailRaw && (
+                        <div className="text-[12px] text-ox-muted font-mono py-2.5 break-all">{entry.detailRaw}</div>
+                      )}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           )
         })}

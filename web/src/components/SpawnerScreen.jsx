@@ -18,13 +18,13 @@ export default function SpawnerScreen({ data, onClose, flash }) {
   const spawn = async (v, livery, extras) => {
     if (busy) return
     setBusy(true)
-    const resp = await fetchNui("nex:spawnJobVehicle", { index: v.index, livery, extras }, { ok: true })
+    const resp = await fetchNui("nexdev_garages:nui:spawn-job-vehicle", { index: v.index, livery, extras }, { ok: true })
     setBusy(false)
     if (!resp.ok && resp.notice) flash(resp.notice)
   }
 
   const openSetup = async (v) => {
-    const resp = await fetchNui("nex:getVehicleSetup", { index: v.index }, { liveries: 3, extras: [1, 2, 5] })
+    const resp = await fetchNui("nexdev_garages:nui:get-vehicle-setup", { index: v.index }, { liveries: 3, extras: [1, 2, 5] })
     setSetupFor({ vehicle: v, liveries: resp.liveries || 0, extras: resp.extras || [] })
   }
 
@@ -35,60 +35,64 @@ export default function SpawnerScreen({ data, onClose, flash }) {
       onClose={onClose}
       footerLeft={`${filtered.length} ${t("vehicles")}`}
     >
-      <div className="flex items-center gap-[10px] px-5 py-[14px] border-b border-white/[0.06] flex-shrink-0">
-        <div className="flex items-center gap-[10px] flex-1 bg-white/5 border border-white/10 rounded-[10px] px-[14px] h-10 focus-within:border-white/30 transition-colors">
-          <Icon name="search" className="w-4 h-4 text-white/40 flex-shrink-0" />
+      <div className="shrink-0 flex items-center gap-2.5 px-5 py-3.5 bg-ox-surface border-b border-ox-border">
+        <div className="relative flex-1 min-w-0">
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("search")}
-            className="bg-transparent border-none text-white font-sans text-[13.5px] font-medium w-full"
+            className="ox-input-slim !pl-9"
+          />
+          <Icon
+            name="search"
+            className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-ox-dim"
           />
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto min-h-0 flex flex-col">
-        {filtered.map((v) => (
+      <div className="ox-body ox-stack flex-1 min-h-0 overflow-y-auto px-4 py-3.5 gap-2.5">
+        {filtered.map((v, i) => (
           <div
             key={v.index}
-            className={`flex items-center gap-[14px] px-5 py-[14px] border-b border-white/5 flex-shrink-0 ${
-              v.locked ? "opacity-40" : ""
+            style={{ animationDelay: `${Math.min(i, 12) * 22}ms` }}
+            className={`animate-rise grid grid-cols-[auto_minmax(0,1fr)_auto] items-stretch overflow-hidden ${
+              v.locked ? "ox-card-static opacity-55" : "ox-card"
             }`}
           >
-            <div className="w-[86px] h-[50px] rounded-lg border border-white/[0.08] thumb-stripes flex items-center justify-center flex-shrink-0 text-[20px] font-bold text-white/[0.22] overflow-hidden">
-              {v.image ? (
-                <img
-                  src={v.image}
-                  alt=""
-                  className="w-full h-full object-contain"
-                  onError={(e) => (e.target.style.display = "none")}
-                />
-              ) : (
-                initials(v.name)
-              )}
-            </div>
-            <div className="flex flex-col gap-[7px] flex-1 min-w-0">
-              <div className="text-[14.5px] font-semibold whitespace-nowrap overflow-hidden text-ellipsis">{v.name}</div>
-              <div className="flex items-center gap-2">
-                {v.plate && (
-                  <span className="inline-flex items-center h-[21px] px-[7px] font-mono text-[11px] font-semibold text-black bg-white rounded-[6px] whitespace-nowrap">
-                    {v.plate}
-                  </span>
+            <div className="flex items-center pl-4 py-3">
+              <div className="w-[86px] h-[50px] rounded-[7px] border border-ox-border-light thumb-stripes flex items-center justify-center flex-shrink-0 text-[19px] font-bold text-ox-dim overflow-hidden">
+                {v.image ? (
+                  <img
+                    src={v.image}
+                    alt=""
+                    className="w-full h-full object-contain"
+                    onError={(e) => (e.target.style.display = "none")}
+                  />
+                ) : (
+                  initials(v.name)
                 )}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-[7px] min-w-0 px-3.5 py-3 justify-center">
+              <div className="text-[14.5px] font-bold text-ox-bright truncate leading-[1.2]">{v.name}</div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {v.plate && <span className="ox-plate">{v.plate}</span>}
                 {v.locked && (
-                  <span className="inline-flex items-center h-[21px] px-[7px] text-[11px] font-medium text-white/45 border border-white/[0.14] rounded-[6px] whitespace-nowrap">
+                  <span className="inline-flex items-center h-[22px] px-[7px] text-[11px] font-medium text-ox-muted border border-ox-border rounded-[6px] whitespace-nowrap">
                     Rank {v.minJobGrade}+
                   </span>
                 )}
               </div>
             </div>
-            {!v.locked && (
-              <div className="flex items-center gap-2 flex-shrink-0">
+
+            <div className="flex items-center gap-2 flex-shrink-0 pr-4 py-3">
+              {!v.locked && (
                 <PrimaryButton small onClick={() => (v.hasSetupMenu ? openSetup(v) : spawn(v))}>
                   {t("vehicleTakeOut")}
                 </PrimaryButton>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         ))}
 
@@ -135,7 +139,9 @@ function SetupModal({ setup, t, onClose, onConfirm }) {
     <Modal
       open={!!setup}
       onClose={onClose}
+      icon="settings"
       title={t("vehicleSetup")}
+      subtitle={setup.vehicle?.name}
       footer={
         <>
           <PrimaryButton
@@ -155,7 +161,7 @@ function SetupModal({ setup, t, onClose, onConfirm }) {
       }
     >
       <div className="flex flex-col gap-[7px]">
-        <span className="text-[12.5px] font-medium text-white/65">{t("liveries")}</span>
+        <span className="ox-label">{t("liveries")}</span>
         {liveryOptions.length ? (
           <Select value={livery} onChange={setLivery}>
             <option value="">{t("none")}</option>
@@ -166,14 +172,14 @@ function SetupModal({ setup, t, onClose, onConfirm }) {
             ))}
           </Select>
         ) : (
-          <div className="text-[12.5px] text-white/45">{t("noLiveries")}</div>
+          <div className="ox-note justify-center">{t("noLiveries")}</div>
         )}
       </div>
 
       <div className="flex flex-col gap-[10px]">
-        <span className="text-[12.5px] font-medium text-white/65">{t("extras")}</span>
+        <span className="ox-label">{t("extras")}</span>
         {setup.extras.length ? (
-          <div className="grid grid-cols-2 gap-2">
+          <div className="ox-card-static grid grid-cols-2 gap-x-3 gap-y-2.5 px-3.5 py-3">
             {setup.extras.map((id) => (
               <Checkbox
                 key={id}
@@ -184,7 +190,7 @@ function SetupModal({ setup, t, onClose, onConfirm }) {
             ))}
           </div>
         ) : (
-          <div className="text-[12.5px] text-white/45">{t("noExtras")}</div>
+          <div className="ox-note justify-center">{t("noExtras")}</div>
         )}
       </div>
     </Modal>

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react"
 import { fetchNui } from "../lib/nui"
 import { makeFormatters, makeT } from "../lib/format"
-import { Modal, PrimaryButton, OutlineButton, Field, TextInput, Select, Checkbox } from "./ui"
+import { Modal, PrimaryButton, OutlineButton, Field, TextInput, Select, Checkbox, Readout } from "./ui"
 
 /** Police impound command flow: choose lot, reason, availability time, fee, retrievable. */
 export default function ImpoundLotModal({ open, data, onClose, flash }) {
@@ -38,7 +38,7 @@ export default function ImpoundLotModal({ open, data, onClose, flash }) {
     if (busy || !lot) return
     setBusy(true)
     const resp = await fetchNui(
-      "nex:impoundConfirm",
+      "nexdev_garages:nui:impound-confirm",
       {
         plate: data.plate,
         lot,
@@ -58,10 +58,14 @@ export default function ImpoundLotModal({ open, data, onClose, flash }) {
     <Modal
       open={open}
       onClose={onClose}
+      icon="warning"
       title={t("impoundVehicle")}
+      // 460 rather than the 400 default: the time/cost pair sits in a 2-column
+      // grid and "Available immediately" truncates at the narrower width.
+      width={460}
       footer={
         <>
-          <PrimaryButton onClick={confirm} className={busy ? "opacity-40 pointer-events-none" : ""}>
+          <PrimaryButton onClick={confirm} disabled={busy || !lot}>
             {t("impoundVehicle")}
           </PrimaryButton>
           <OutlineButton muted onClick={onClose}>
@@ -71,9 +75,7 @@ export default function ImpoundLotModal({ open, data, onClose, flash }) {
       }
     >
       <Field label={t("vehiclePlate")}>
-        <div className="h-10 flex items-center px-[14px] bg-white/5 border border-white/10 rounded-[10px] font-mono text-[13px] font-semibold text-white/85">
-          {data.plate}
-        </div>
+        <Readout mono>{data.plate}</Readout>
       </Field>
 
       <Field label={t("impound")}>
@@ -105,7 +107,13 @@ export default function ImpoundLotModal({ open, data, onClose, flash }) {
         </Field>
       </div>
 
-      <Checkbox checked={retrievable} onToggle={() => setRetrievable(!retrievable)} label={t("impoundRetrievableByOwner")} />
+      <div className="ox-card-static px-3.5 py-3">
+        <Checkbox
+          checked={retrievable}
+          onToggle={() => setRetrievable(!retrievable)}
+          label={t("impoundRetrievableByOwner")}
+        />
+      </div>
     </Modal>
   )
 }
