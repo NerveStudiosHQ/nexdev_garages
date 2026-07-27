@@ -5,7 +5,7 @@
 local pendingImpoundVehicle = nil
 
 -- Server verified job permissions and asks us to open the impound modal
-RegisterNetEvent("nexdev_garages:client:open-impound-modal", function(lots)
+RegisterNetEvent("nexdev_garages:client:impound-show-modal", function(lots)
   if Nex.Bridge.Client.IsPlayerDead() then
     return Nex.Bridge.Client.Notify(Locale.playerIsDead, "error")
   end
@@ -27,7 +27,7 @@ RegisterNetEvent("nexdev_garages:client:open-impound-modal", function(lots)
 
   local model = Nex.Bridge.Client.GetModelColumn({ vehicle = GetEntityArchetypeName(vehicle), hash = GetEntityModel(vehicle) })
 
-  OpenNui("nex:openImpoundLot", {
+  OpenNui("nexdev_garages:nui:open-impound-lot", {
     plate = plate,
     model = model,
     name = Nex.Bridge.Client.GetVehicleLabel(GetEntityModel(vehicle)),
@@ -54,7 +54,7 @@ function ImpoundConfirmFromUi(body, cb)
 
   local stats = GetVehicleStatsForSave(vehicle)
 
-  local resp = lib.callback.await("nexdev_garages:server:impound-vehicle", false, {
+  local resp = lib.callback.await("nexdev_garages:server:impound-add", false, {
     plate = body.plate,
     lot = body.lot,
     reason = body.reason or "",

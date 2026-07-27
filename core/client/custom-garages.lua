@@ -173,8 +173,8 @@ AddEventHandler("onResourceStop", function(resourceName)
   cleanupSpawnPlacement()
 end)
 
-RegisterNetEvent("nexdev_garages:client:open-custom-garages", function(garages, jobs, gangs, vehicleClasses)
-  OpenNui("nex:openCustomGarages", {
+RegisterNetEvent("nexdev_garages:client:custom-show", function(garages, jobs, gangs, vehicleClasses)
+  OpenNui("nexdev_garages:nui:open-custom-garages", {
     garages = garages or {},
     jobs = jobs or {},
     gangs = gangs or {},
@@ -212,7 +212,7 @@ function CustomGarageSave(body, isUpdate, cb)
     }
   end
 
-  local resp = lib.callback.await("nexdev_garages:server:custom-garage-save", false, {
+  local resp = lib.callback.await("nexdev_garages:server:custom-save", false, {
     id = isUpdate and body.id or nil,
     configName = body.configName,
     name = body.name,
@@ -235,7 +235,7 @@ end
 ---@param body table
 ---@param cb function
 function CustomGarageDelete(body, cb)
-  local resp = lib.callback.await("nexdev_garages:server:custom-garage-delete", false, body)
+  local resp = lib.callback.await("nexdev_garages:server:custom-delete", false, body)
   cb(resp or { ok = false })
 end
 
@@ -282,7 +282,7 @@ function TeleportToGarageLocation(coords, label)
 
     if label and label ~= "" then
       SendNUIMessage({
-        action = "nex:toast",
+        action = "nexdev_garages:nui:toast",
         data = { text = localeFormat(Locale.teleportToGarageSuccess, label) }
       })
     end

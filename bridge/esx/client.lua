@@ -7,16 +7,16 @@ if (Nex.Config.Framework == "auto" and GetResourceState("es_extended") == "start
 
   RegisterNetEvent("esx:playerLoaded", function(xPlayer)
     Nex.PlayerData = xPlayer
-    TriggerEvent("nexdev_garages:client:update-blips-text-uis")
+    TriggerEvent("nexdev_garages:client:world-refresh")
   end)
 
   RegisterNetEvent("esx:setJob", function(job)
     Nex.PlayerData.job = job
-    TriggerEvent("nexdev_garages:client:update-blips-text-uis")
+    TriggerEvent("nexdev_garages:client:world-refresh")
   end)
 
   -- ESX /admincar replacement
-  RegisterNetEvent("nexdev_garages:client:set-vehicle-owned", function()
+  RegisterNetEvent("nexdev_garages:client:bridge-mark-owned", function()
     local vehicle = cache.vehicle
     local vehicleProps = Nex.Bridge.Client.GetVehicleProperties(vehicle)
     if not vehicleProps then return end
@@ -28,11 +28,11 @@ if (Nex.Config.Framework == "auto" and GetResourceState("es_extended") == "start
     local plate = vehicleProps.plate
 
     local vehicleModel = GetEntityArchetypeName(vehicle)
-    local veh = lib.callback.await("nexdev_garages:server:get-vehicle", false, vehicleModel, plate)
+    local veh = lib.callback.await("nexdev_garages:server:vehicle-fetch", false, vehicleModel, plate)
     if veh then
       return Nex.Bridge.Client.Notify(Locale.vehiclePlateExistsError, "error")
     end
 
-    TriggerServerEvent("nexdev_garages:server:set-vehicle-owned", vehicleProps)
+    TriggerServerEvent("nexdev_garages:server:bridge-mark-owned", vehicleProps)
   end)
 end

@@ -162,7 +162,7 @@ function Nex.Audit.BuildUiPayload(plate, action)
   }
 end
 
-lib.callback.register("nexdev_garages:server:get-audit-log", function(src, plate, action)
+lib.callback.register("nexdev_garages:server:audit-fetch", function(src, plate, action)
   if not Nex.Bridge.Server.IsAdmin(src) then
     return { ok = false, notice = Locale.commandPermissionsError }
   end
@@ -192,5 +192,5 @@ RegisterCommand((Nex.Config.Features and Nex.Config.Features.audit and Nex.Confi
   end
 
   local plate = args[1] and trimPlate(table.concat(args, " ")) or nil
-  TriggerClientEvent("nexdev_garages:client:open-audit-log", src, Nex.Audit.BuildUiPayload(plate, nil))
+  TriggerClientEvent("nexdev_garages:client:audit-show", src, Nex.Audit.BuildUiPayload(plate, nil))
 end, false)

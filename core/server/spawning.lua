@@ -4,7 +4,7 @@
 
 -- Server-setter spawn path (Nex.Config.Spawning.useServerSetter)
 -- Requires a short-lived spawn authorization created by takeout / job spawner.
-lib.callback.register("nexdev_garages:server:spawn-vehicle", function(src, model, point, vehicleType)
+lib.callback.register("nexdev_garages:server:spawner-spawn", function(src, model, point, vehicleType)
   if type(point) ~= "table" and type(point) ~= "vector3" and type(point) ~= "vector4" then
     return false
   end
@@ -40,7 +40,7 @@ local function randomPlateChars(length)
   return table.concat(out)
 end
 
-lib.callback.register("nexdev_garages:server:generate-spawner-plate", function(src, prefix)
+lib.callback.register("nexdev_garages:server:spawner-plate", function(src, prefix)
   -- Only for players currently at a job spawner they can access
   local allowed = false
   for garageId, garage in pairs(Nex.Garages or {}) do
@@ -88,7 +88,7 @@ local function getSpawnerGarage(src, garageId)
   return garage, job and job.grade or 0
 end
 
-lib.callback.register("nexdev_garages:server:get-job-spawner-vehicles", function(src, garageId)
+lib.callback.register("nexdev_garages:server:spawner-fetch", function(src, garageId)
   local garage, grade = getSpawnerGarage(src, garageId)
   if not garage then return false end
 
@@ -110,7 +110,7 @@ lib.callback.register("nexdev_garages:server:get-job-spawner-vehicles", function
   return { vehicles = vehicles }
 end)
 
-lib.callback.register("nexdev_garages:server:get-job-spawner-entry", function(src, garageId, index)
+lib.callback.register("nexdev_garages:server:spawner-entry", function(src, garageId, index)
   local garage, grade = getSpawnerGarage(src, garageId)
   if not garage then return false end
 

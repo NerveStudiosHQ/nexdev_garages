@@ -40,7 +40,7 @@ RegisterCommand(Nex.Config.PrivateGarages.command or "privategarages", function(
     return Nex.Bridge.Server.Notify(src, Locale.commandPermissionsError, "error")
   end
 
-  TriggerClientEvent("nexdev_garages:client:open-private-garages", src, privGaragesArray(), onlinePlayersPayload())
+  TriggerClientEvent("nexdev_garages:client:private-show", src, privGaragesArray(), onlinePlayersPayload())
 end, false)
 
 ---@param name string
@@ -54,7 +54,7 @@ local function garageNameTaken(name, excludeId)
   return false
 end
 
-lib.callback.register("nexdev_garages:server:priv-garage-save", function(src, data)
+lib.callback.register("nexdev_garages:server:private-save", function(src, data)
   if not canManagePrivateGarages(src) then
     return { ok = false, notice = Locale.commandPermissionsError }
   end
@@ -94,7 +94,7 @@ lib.callback.register("nexdev_garages:server:priv-garage-save", function(src, da
   end
 
   LoadPrivateGarages()
-  TriggerClientEvent("nexdev_garages:client:update-blips-text-uis", -1)
+  TriggerClientEvent("nexdev_garages:client:world-refresh", -1)
 
   sendWebhook(src, Nex.Webhooks.PrivateGarages, data.id and "Private Garage Updated" or "Private Garage Created", "success", {
     { key = "Name", value = name },
@@ -104,7 +104,7 @@ lib.callback.register("nexdev_garages:server:priv-garage-save", function(src, da
   return { ok = true, garages = privGaragesArray() }
 end)
 
-lib.callback.register("nexdev_garages:server:priv-garage-delete", function(src, id)
+lib.callback.register("nexdev_garages:server:private-delete", function(src, id)
   if not canManagePrivateGarages(src) then
     return { ok = false, notice = Locale.commandPermissionsError }
   end
@@ -115,7 +115,7 @@ lib.callback.register("nexdev_garages:server:priv-garage-delete", function(src, 
   MySQL.update.await("DELETE FROM player_priv_garages WHERE id = ?", { garage.id })
 
   LoadPrivateGarages()
-  TriggerClientEvent("nexdev_garages:client:update-blips-text-uis", -1)
+  TriggerClientEvent("nexdev_garages:client:world-refresh", -1)
 
   sendWebhook(src, Nex.Webhooks.PrivateGarages, "Private Garage Deleted", "danger", {
     { key = "Name", value = garage.name }

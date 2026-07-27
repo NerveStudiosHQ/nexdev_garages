@@ -46,18 +46,18 @@ end
 function CloseNui()
   uiOpen = false
   SetNuiFocus(false, false)
-  SendNUIMessage({ action = "nex:close" })
+  SendNUIMessage({ action = "nexdev_garages:nui:close" })
 end
 
 function HideNui()
   SetNuiFocus(false, false)
-  SendNUIMessage({ action = "nex:hide" })
+  SendNUIMessage({ action = "nexdev_garages:nui:hide" })
 end
 
 function ShowNui()
   if not uiOpen then return end
   SetNuiFocus(true, true)
-  SendNUIMessage({ action = "nex:show" })
+  SendNUIMessage({ action = "nexdev_garages:nui:show" })
 end
 
 function IsNuiOpen()
@@ -187,7 +187,7 @@ end
 -- Open garage entrypoint (zones, targets, radial menu, other resources)
 --
 
-RegisterNetEvent("nexdev_garages:client:open-garage", function(garageId, vehicleType, forceClassic)
+RegisterNetEvent("nexdev_garages:client:menu-show", function(garageId, vehicleType, forceClassic)
   if uiOpen or IsCinematicGarageOpen() then return end
 
   if Nex.Bridge.Client.IsPlayerDead() then
@@ -210,7 +210,7 @@ RegisterNetEvent("nexdev_garages:client:open-garage", function(garageId, vehicle
   }
 
   if garage.garageType == "impound" then
-    local result = lib.callback.await("nexdev_garages:server:get-impound-vehicles", false, garageId)
+    local result = lib.callback.await("nexdev_garages:server:impound-fetch", false, garageId)
     if not result then return end
 
     CurrentGarage.isImpoundWhitelisted = result.whitelisted or false
@@ -227,12 +227,12 @@ RegisterNetEvent("nexdev_garages:client:open-garage", function(garageId, vehicle
       returnCost = 0,
     }
     for key, value in pairs(buildGarageClassUiPayload(garage)) do payload[key] = value end
-    OpenNui("nex:openGarage", payload)
+    OpenNui("nexdev_garages:nui:open-garage", payload)
     return
   end
 
   if garage.garageType == "job" and garage.vehiclesType == "spawner" then
-    local result = lib.callback.await("nexdev_garages:server:get-job-spawner-vehicles", false, garageId)
+    local result = lib.callback.await("nexdev_garages:server:spawner-fetch", false, garageId)
     if not result then return end
 
     local vehicles = {}
@@ -252,7 +252,7 @@ RegisterNetEvent("nexdev_garages:client:open-garage", function(garageId, vehicle
       }
     end
 
-    OpenNui("nex:openSpawner", {
+    OpenNui("nexdev_garages:nui:open-spawner", {
       garageId = garageId,
       garageLabel = garageId,
       vehicleType = CurrentGarage.type,
@@ -261,7 +261,7 @@ RegisterNetEvent("nexdev_garages:client:open-garage", function(garageId, vehicle
     return
   end
 
-  local result = lib.callback.await("nexdev_garages:server:get-garage-vehicles", false, garageId)
+  local result = lib.callback.await("nexdev_garages:server:menu-fetch", false, garageId)
   if not result then return end
 
   -- Falls back to the classic panel when nothing is browsable (empty garage,
@@ -305,7 +305,7 @@ RegisterNetEvent("nexdev_garages:client:open-garage", function(garageId, vehicle
     returnCost = Nex.Config.Retrieval.returnCost or 0
   }
   for key, value in pairs(buildGarageClassUiPayload(garage)) do payload[key] = value end
-  OpenNui("nex:openGarage", payload)
+  OpenNui("nexdev_garages:nui:open-garage", payload)
 end)
 
 --
@@ -314,28 +314,28 @@ end)
 
 local sellOfferActive = false
 
-RegisterNetEvent("nexdev_garages:client:sell-offer", function(data)
+RegisterNetEvent("nexdev_garages:client:sale-offer", function(data)
   -- Never steal NUI focus while the cinematic browser owns the screen —
   -- auto-decline so the seller isn't left waiting for the timeout
   if IsCinematicGarageOpen() then
-    lib.callback.await("nexdev_garages:server:sell-offer-respond", false, false)
+    lib.callback.await("nexdev_garages:server:sale-respond", false, false)
     return
   end
 
   sellOfferActive = true
-  OpenNui("nex:openSellOffer", data)
+  OpenNui("nexdev_garages:nui:open-sell-offer", data)
 end)
 
-RegisterNetEvent("nexdev_garages:client:sell-offer-ended", function()
+RegisterNetEvent("nexdev_garages:client:sale-offer-ended", function()
   if not sellOfferActive then return end
   sellOfferActive = false
   CloseNui()
 end)
 
-RegisterNUICallback("nex:sellOfferRespond", function(body, cb)
+RegisterNUICallback("nexdev_garages:nui:sell-offer-respond", function(body, cb)
   sellOfferActive = false
   local resp = lib.callback.await(
-    "nexdev_garages:server:sell-offer-respond",
+    "nexdev_garages:server:sale-respond",
     false,
     body.accept == true,
     body.paymentMethod
@@ -347,16 +347,16 @@ end)
 -- Audit log UI (/garagelog)
 --
 
-RegisterNetEvent("nexdev_garages:client:open-audit-log", function(payload)
+RegisterNetEvent("nexdev_garages:client:audit-show", function(payload)
   if uiOpen or IsCinematicGarageOpen() then return end
   if type(payload) ~= "table" then return end
-  OpenNui("nex:openAuditLog", payload)
+  OpenNui("nexdev_garages:nui:open-audit-log", payload)
 end)
 
-RegisterNUICallback("nex:auditLog:refresh", function(body, cb)
+RegisterNUICallback("nexdev_garages:nui:audit-log-refresh", function(body, cb)
   local plate = body and body.plate or nil
   local action = body and body.action or nil
-  local resp = lib.callback.await("nexdev_garages:server:get-audit-log", false, plate, action)
+  local resp = lib.callback.await("nexdev_garages:server:audit-fetch", false, plate, action)
   cb(resp or { ok = false })
 end)
 
@@ -364,23 +364,23 @@ end)
 -- NUI callbacks (delegate to functions defined in the other client files)
 --
 
-RegisterNUICallback("nex:close", function(_, cb)
+RegisterNUICallback("nexdev_garages:nui:close", function(_, cb)
   uiOpen = false
   sellOfferActive = false
   SetNuiFocus(false, false)
   cb({})
 end)
 
-RegisterNUICallback("nex:takeOut", function(body, cb)
+RegisterNUICallback("nexdev_garages:nui:take-out", function(body, cb)
   TakeOutVehicleFromUi(body.plate, cb)
 end)
 
-RegisterNUICallback("nex:track", function(body, cb)
+RegisterNUICallback("nexdev_garages:nui:track", function(body, cb)
   TrackVehicle(body.plate)
   cb({ ok = true })
 end)
 
-RegisterNUICallback("nex:goInside", function(_, cb)
+RegisterNUICallback("nexdev_garages:nui:go-inside", function(_, cb)
   cb({ ok = true })
   CloseNui()
   if CurrentGarage then
@@ -388,53 +388,53 @@ RegisterNUICallback("nex:goInside", function(_, cb)
   end
 end)
 
-RegisterNUICallback("nex:getTransferOptions", function(body, cb)
-  local options = lib.callback.await("nexdev_garages:server:get-transfer-options", false, body.plate, CurrentGarage and CurrentGarage.id)
+RegisterNUICallback("nexdev_garages:nui:get-transfer-options", function(body, cb)
+  local options = lib.callback.await("nexdev_garages:server:transfer-fetch", false, body.plate, CurrentGarage and CurrentGarage.id)
   cb(options or { garages = {}, players = {} })
 end)
 
-RegisterNUICallback("nex:transferGarage", function(body, cb)
-  local resp = lib.callback.await("nexdev_garages:server:transfer-garage", false, body.plate, body.toGarageId, CurrentGarage and CurrentGarage.id)
+RegisterNUICallback("nexdev_garages:nui:transfer-garage", function(body, cb)
+  local resp = lib.callback.await("nexdev_garages:server:transfer-to-garage", false, body.plate, body.toGarageId, CurrentGarage and CurrentGarage.id)
   cb(resp or { ok = false })
 end)
 
-RegisterNUICallback("nex:transferPlayer", function(body, cb)
-  local resp = lib.callback.await("nexdev_garages:server:transfer-player", false, body.plate, body.targetId)
+RegisterNUICallback("nexdev_garages:nui:transfer-player", function(body, cb)
+  local resp = lib.callback.await("nexdev_garages:server:transfer-to-player", false, body.plate, body.targetId)
   cb(resp or { ok = false })
 end)
 
-RegisterNUICallback("nex:spawnJobVehicle", function(body, cb)
+RegisterNUICallback("nexdev_garages:nui:spawn-job-vehicle", function(body, cb)
   SpawnJobVehicleFromUi(body.index, body.livery, body.extras, cb)
 end)
 
-RegisterNUICallback("nex:getVehicleSetup", function(body, cb)
-  local entry = lib.callback.await("nexdev_garages:server:get-job-spawner-entry", false, CurrentGarage and CurrentGarage.id, body.index)
+RegisterNUICallback("nexdev_garages:nui:get-vehicle-setup", function(body, cb)
+  local entry = lib.callback.await("nexdev_garages:server:spawner-entry", false, CurrentGarage and CurrentGarage.id, body.index)
   if not entry then return cb({ liveries = 0, extras = {} }) end
   cb(ProbeVehicleSetupOptions(entry.model))
 end)
 
-RegisterNUICallback("nex:impoundConfirm", function(body, cb)
+RegisterNUICallback("nexdev_garages:nui:impound-confirm", function(body, cb)
   ImpoundConfirmFromUi(body, cb)
 end)
 
-RegisterNUICallback("nex:impoundReturnToOwner", function(body, cb)
+RegisterNUICallback("nexdev_garages:nui:impound-return-to-owner", function(body, cb)
   local resp = lib.callback.await("nexdev_garages:server:impound-return-to-owner", false, body.plate, CurrentGarage and CurrentGarage.id)
   cb(resp or { ok = false })
 end)
 
-RegisterNUICallback("nex:privGarage:create", function(body, cb)
+RegisterNUICallback("nexdev_garages:nui:priv-garage-create", function(body, cb)
   PrivGarageSave(body, false, cb)
 end)
 
-RegisterNUICallback("nex:privGarage:update", function(body, cb)
+RegisterNUICallback("nexdev_garages:nui:priv-garage-update", function(body, cb)
   PrivGarageSave(body, true, cb)
 end)
 
-RegisterNUICallback("nex:privGarage:delete", function(body, cb)
+RegisterNUICallback("nexdev_garages:nui:priv-garage-delete", function(body, cb)
   PrivGarageDelete(body.id, cb)
 end)
 
-RegisterNUICallback("nex:privGarage:getCoords", function(_, cb)
+RegisterNUICallback("nexdev_garages:nui:priv-garage-get-coords", function(_, cb)
   local coords = GetEntityCoords(cache.ped)
   cb({
     x = round(coords.x, 2),
@@ -444,24 +444,24 @@ RegisterNUICallback("nex:privGarage:getCoords", function(_, cb)
   })
 end)
 
-RegisterNUICallback("nex:customGarage:create", function(body, cb)
+RegisterNUICallback("nexdev_garages:nui:custom-garage-create", function(body, cb)
   CustomGarageSave(body, false, cb)
 end)
 
-RegisterNUICallback("nex:customGarage:update", function(body, cb)
+RegisterNUICallback("nexdev_garages:nui:custom-garage-update", function(body, cb)
   CustomGarageSave(body, true, cb)
 end)
 
-RegisterNUICallback("nex:customGarage:delete", function(body, cb)
+RegisterNUICallback("nexdev_garages:nui:custom-garage-delete", function(body, cb)
   CustomGarageDelete(body, cb)
 end)
 
-RegisterNUICallback("nex:customGarage:teleport", function(body, cb)
+RegisterNUICallback("nexdev_garages:nui:custom-garage-teleport", function(body, cb)
   local ok = TeleportToGarageLocation(body and body.coords, body and body.name)
   cb({ ok = ok })
 end)
 
-RegisterNUICallback("nex:customGarage:getCoords", function(body, cb)
+RegisterNUICallback("nexdev_garages:nui:custom-garage-get-coords", function(body, cb)
   body = body or {}
 
   if body.kind == "spawn" then
@@ -486,24 +486,24 @@ RegisterNUICallback("nex:customGarage:getCoords", function(body, cb)
   })
 end)
 
-RegisterNUICallback("nex:pinVehicle", function(body, cb)
-  local resp = lib.callback.await("nexdev_garages:server:pin-vehicle", false, body.plate, body.pinned)
+RegisterNUICallback("nexdev_garages:nui:pin-vehicle", function(body, cb)
+  local resp = lib.callback.await("nexdev_garages:server:vehicle-pin", false, body.plate, body.pinned)
   cb(resp or { ok = false })
 end)
 
-RegisterNUICallback("nex:repairVehicle", function(body, cb)
-  local resp = lib.callback.await("nexdev_garages:server:repair-vehicle", false, body.plate)
+RegisterNUICallback("nexdev_garages:nui:repair-vehicle", function(body, cb)
+  local resp = lib.callback.await("nexdev_garages:server:vehicle-repair", false, body.plate)
   cb(resp or { ok = false })
 end)
 
-RegisterNUICallback("nex:getShareOptions", function(body, cb)
-  local options = lib.callback.await("nexdev_garages:server:get-share-options", false, body.plate)
+RegisterNUICallback("nexdev_garages:nui:get-share-options", function(body, cb)
+  local options = lib.callback.await("nexdev_garages:server:share-fetch", false, body.plate)
   cb(options or { players = {}, shared = {} })
 end)
 
-RegisterNUICallback("nex:updateVehicleShare", function(body, cb)
+RegisterNUICallback("nexdev_garages:nui:update-vehicle-share", function(body, cb)
   local resp = lib.callback.await(
-    "nexdev_garages:server:update-vehicle-share",
+    "nexdev_garages:server:share-update",
     false,
     body.plate,
     body.identifier,
@@ -512,39 +512,39 @@ RegisterNUICallback("nex:updateVehicleShare", function(body, cb)
   cb(resp or { ok = false })
 end)
 
-RegisterNUICallback("nex:sellVehicle", function(body, cb)
-  local resp = lib.callback.await("nexdev_garages:server:sell-vehicle", false, body.plate, body.targetId, body.price)
+RegisterNUICallback("nexdev_garages:nui:sell-vehicle", function(body, cb)
+  local resp = lib.callback.await("nexdev_garages:server:sale-start", false, body.plate, body.targetId, body.price)
   cb(resp or { ok = false })
 end)
 
-RegisterNUICallback("nex:customGarage:export", function(_, cb)
-  local resp = lib.callback.await("nexdev_garages:server:custom-garage-export", false)
+RegisterNUICallback("nexdev_garages:nui:custom-garage-export", function(_, cb)
+  local resp = lib.callback.await("nexdev_garages:server:custom-export", false)
   cb(resp or { ok = false })
 end)
 
-RegisterNUICallback("nex:customGarage:import", function(body, cb)
-  local resp = lib.callback.await("nexdev_garages:server:custom-garage-import", false, body)
+RegisterNUICallback("nexdev_garages:nui:custom-garage-import", function(body, cb)
+  local resp = lib.callback.await("nexdev_garages:server:custom-import", false, body)
   cb(resp or { ok = false })
 end)
 
-RegisterNUICallback("nex:renameVehicle", function(body, cb)
+RegisterNUICallback("nexdev_garages:nui:rename-vehicle", function(body, cb)
   local nickname = tostring(body.nickname or ""):gsub("^%s+", ""):gsub("%s+$", "")
   if not Nex.Bridge.Client.RejectFilteredText(nickname ~= "" and nickname or nil, cb) then
     return
   end
 
-  local resp = lib.callback.await("nexdev_garages:server:rename-vehicle", false, body.plate, body.nickname)
+  local resp = lib.callback.await("nexdev_garages:server:vehicle-rename", false, body.plate, body.nickname)
   if Nex.Bridge.Client.FinishNuiIfFiltered(resp, cb) then return end
   cb(resp or { ok = false })
 end)
 
-RegisterNUICallback("nex:plateConfirm", function(body, cb)
+RegisterNUICallback("nexdev_garages:nui:plate-confirm", function(body, cb)
   local newPlate = trimPlate(tostring(body.newPlate or "")):upper()
   if not Nex.Bridge.Client.RejectFilteredText(newPlate ~= "" and newPlate or nil, cb) then
     return
   end
 
-  local resp = lib.callback.await("nexdev_garages:server:change-plate", false, body.plate, body.newPlate)
+  local resp = lib.callback.await("nexdev_garages:server:plate-change", false, body.plate, body.newPlate)
   if Nex.Bridge.Client.FinishNuiIfFiltered(resp, cb) then return end
   if resp and resp.ok then
     -- Update the physical vehicle too, if it's still nearby
@@ -567,7 +567,7 @@ RegisterNetEvent("nexdev_garages:client:close-ui", function()
 end)
 
 -- Admin plate modal trigger (from the change-plate command)
-RegisterNetEvent("nexdev_garages:client:open-plate-modal", function()
+RegisterNetEvent("nexdev_garages:client:plate-show-modal", function()
   local vehicle = GetClosestVehicleToPed(5.0)
   if not vehicle then
     return Nex.Bridge.Client.Notify(Locale.noVehiclesNearbyError, "error")
@@ -576,5 +576,5 @@ RegisterNetEvent("nexdev_garages:client:open-plate-modal", function()
   local plate = Nex.Bridge.Client.GetPlate(vehicle)
   if not plate then return end
 
-  OpenNui("nex:openPlateModal", { plate = plate })
+  OpenNui("nexdev_garages:nui:open-plate-modal", { plate = plate })
 end)

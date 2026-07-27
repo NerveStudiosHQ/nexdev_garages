@@ -184,20 +184,20 @@ local usingPrivateBucket = false
 
 local function enterPrivateBucket()
   if cinematicConfig().privateBucket == false then return end
-  usingPrivateBucket = lib.callback.await("nexdev_garages:server:cinematic-enter-bucket", false) == true
+  usingPrivateBucket = lib.callback.await("nexdev_garages:server:cinematic-enter", false) == true
 end
 
 local function exitPrivateBucket()
   if not usingPrivateBucket then return end
   usingPrivateBucket = false
-  lib.callback.await("nexdev_garages:server:cinematic-exit-bucket", false)
+  lib.callback.await("nexdev_garages:server:cinematic-exit", false)
 end
 
 -- One panel sweeping across the whole screen; used on the way in AND out.
 -- Returns true once the screen is fully covered.
 local function playWipeAndWaitForCover()
   if cinematicConfig().wipeTransition == false then return false end
-  sendOverlay("nex:cinematicWipe", { ui = uiCtx and uiCtx.ui or nil })
+  sendOverlay("nexdev_garages:nui:cinematic-wipe", { ui = uiCtx and uiCtx.ui or nil })
   Wait(WIPE_COVER_MS)
   return true
 end
@@ -226,7 +226,7 @@ local function pushOverlayUpdate()
     payload.features = uiCtx.features
   end
 
-  sendOverlay("nex:cinematicUpdate", payload)
+  sendOverlay("nexdev_garages:nui:cinematic-update", payload)
 end
 
 -- Same interior availability rule as the classic panel
@@ -457,7 +457,7 @@ local function closeCinematic(alreadyCovered)
   stopScreenEffects()
   stopShowroom()
   stopHudHide()
-  sendOverlay("nex:cinematicClose")
+  sendOverlay("nexdev_garages:nui:cinematic-close")
 
   if covered then
     -- The wipe hides the transition — hard cut back to gameplay
@@ -491,7 +491,7 @@ local function confirmTakeout()
   -- at confirm time (another player may have parked on the preview point)
   local points = spawnCandidates or spawnPoint
 
-  local resp = lib.callback.await("nexdev_garages:server:takeout-vehicle", false, entry.ui.plate, garageId)
+  local resp = lib.callback.await("nexdev_garages:server:vehicle-takeout", false, entry.ui.plate, garageId)
   if not resp or not resp.ok then
     if resp and resp.notice then Nex.Bridge.Client.Notify(resp.notice, "error") end
     busy = false
@@ -511,11 +511,11 @@ local function confirmTakeout()
 
   local spawned = SpawnOwnedVehicle(resp.row, points, resp.origin or "personal")
   if not spawned then
-    TriggerServerEvent("nexdev_garages:server:takeout-failed", entry.ui.plate, garageId)
+    TriggerServerEvent("nexdev_garages:server:vehicle-takeout-failed", entry.ui.plate, garageId)
     return Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
   end
 
-  TriggerServerEvent("nexdev_garages:server:takeout-success", entry.ui.plate)
+  TriggerServerEvent("nexdev_garages:server:vehicle-takeout-done", entry.ui.plate)
 
   -- Belt and braces: assert a clean driver-seat state with the instant
   -- native (no task involved) and re-assert the engine
@@ -586,12 +586,12 @@ local function buildActions(entry)
 end
 
 local function sendActionsOverlay()
-  sendOverlay("nex:cinematicActions", { open = true, items = actionItems, selected = actionIndex })
+  sendOverlay("nexdev_garages:nui:cinematic-actions", { open = true, items = actionItems, selected = actionIndex })
 end
 
 local function closeActionsDrawer()
   mode = "browse"
-  sendOverlay("nex:cinematicActions", { open = false })
+  sendOverlay("nexdev_garages:nui:cinematic-actions", { open = false })
 end
 
 local function openActionsDrawer()
@@ -621,7 +621,7 @@ end
 local function refreshList()
   if not active then return end
 
-  local result = lib.callback.await("nexdev_garages:server:get-garage-vehicles", false, currentGarageId)
+  local result = lib.callback.await("nexdev_garages:server:menu-fetch", false, currentGarageId)
   local entries = buildEntries(result and result.vehicles or {})
 
   if #entries == 0 then
@@ -648,7 +648,7 @@ end
 ---@param entry table { row, ui }
 local function openActionModal(kind, entry)
   mode = "modal"
-  sendOverlay("nex:cinematicActions", { open = false })
+  sendOverlay("nexdev_garages:nui:cinematic-actions", { open = false })
 
   local payload = {
     kind = kind,
@@ -662,7 +662,7 @@ local function openActionModal(kind, entry)
     payload.ui = uiCtx.ui
   end
 
-  sendOverlay("nex:cinematicModal", payload)
+  sendOverlay("nexdev_garages:nui:cinematic-modal", payload)
   SetNuiFocus(true, true)
 end
 
@@ -673,7 +673,7 @@ local function runAction()
 
   if item.id == "pin" then
     busy = true
-    local resp = lib.callback.await("nexdev_garages:server:pin-vehicle", false, entry.ui.plate, not entry.ui.pinned)
+    local resp = lib.callback.await("nexdev_garages:server:vehicle-pin", false, entry.ui.plate, not entry.ui.pinned)
     busy = false
     if resp and resp.ok then
       entry.ui.pinned = resp.pinned == true
@@ -685,7 +685,7 @@ local function runAction()
     end
   elseif item.id == "repair" then
     busy = true
-    local resp = lib.callback.await("nexdev_garages:server:repair-vehicle", false, entry.ui.plate)
+    local resp = lib.callback.await("nexdev_garages:server:vehicle-repair", false, entry.ui.plate)
     busy = false
     if resp and resp.notice then
       Nex.Bridge.Client.Notify(resp.notice, resp.ok and "success" or "error")
@@ -708,7 +708,7 @@ local function runAction()
 end
 
 -- The overlay posts this when an action modal closes (done or cancelled)
-RegisterNUICallback("nex:cinematicModalClosed", function(_, cb)
+RegisterNUICallback("nexdev_garages:nui:cinematic-modal-closed", function(_, cb)
   cb({})
   SetNuiFocus(false, false)
   if not active then return end

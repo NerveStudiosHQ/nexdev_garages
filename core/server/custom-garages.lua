@@ -334,10 +334,10 @@ RegisterCommand(Nex.Config.CustomGarages.command or Nex.Config.Commands.manageGa
     return Nex.Bridge.Server.Notify(src, Locale.commandPermissionsError, "error")
   end
 
-  TriggerClientEvent("nexdev_garages:client:open-custom-garages", src, allGaragesForAdmin(), jobsPayload(), gangsPayload(), vehicleClassesPayload())
+  TriggerClientEvent("nexdev_garages:client:custom-show", src, allGaragesForAdmin(), jobsPayload(), gangsPayload(), vehicleClassesPayload())
 end, false)
 
-lib.callback.register("nexdev_garages:server:custom-garage-save", function(src, data)
+lib.callback.register("nexdev_garages:server:custom-save", function(src, data)
   if not canManageCustomGarages(src) then
     return { ok = false, notice = Locale.commandPermissionsError }
   end
@@ -443,7 +443,7 @@ lib.callback.register("nexdev_garages:server:custom-garage-save", function(src, 
 
   LoadCustomGarages()
   ReloadGarageRegistry()
-  TriggerClientEvent("nexdev_garages:client:update-blips-text-uis", -1)
+  TriggerClientEvent("nexdev_garages:client:world-refresh", -1)
 
   sendWebhook(src, Nex.Webhooks.CustomGarages, existingId and "Garage Updated" or "Garage Created", "success", {
     { key = "Name", value = name },
@@ -454,7 +454,7 @@ lib.callback.register("nexdev_garages:server:custom-garage-save", function(src, 
   return { ok = true, garages = allGaragesForAdmin() }
 end)
 
-lib.callback.register("nexdev_garages:server:custom-garage-delete", function(src, data)
+lib.callback.register("nexdev_garages:server:custom-delete", function(src, data)
   if not canManageCustomGarages(src) then
     return { ok = false, notice = Locale.commandPermissionsError }
   end
@@ -490,7 +490,7 @@ lib.callback.register("nexdev_garages:server:custom-garage-delete", function(src
 
     LoadCustomGarages()
     ReloadGarageRegistry()
-    TriggerClientEvent("nexdev_garages:client:update-blips-text-uis", -1)
+    TriggerClientEvent("nexdev_garages:client:world-refresh", -1)
 
     sendWebhook(src, Nex.Webhooks.CustomGarages, "Config Garage Hidden", "danger", {
       { key = "Name", value = configEntry.name }
@@ -506,7 +506,7 @@ lib.callback.register("nexdev_garages:server:custom-garage-delete", function(src
 
   LoadCustomGarages()
   ReloadGarageRegistry()
-  TriggerClientEvent("nexdev_garages:client:update-blips-text-uis", -1)
+  TriggerClientEvent("nexdev_garages:client:world-refresh", -1)
 
   sendWebhook(src, Nex.Webhooks.CustomGarages, data.restore and "Garage Restored" or "Garage Deleted", "danger", {
     { key = "Name", value = garage.name }
@@ -551,7 +551,7 @@ local function writeCustomGarageExportFile(exportList)
   return false, relPath
 end
 
-lib.callback.register("nexdev_garages:server:custom-garage-export", function(src)
+lib.callback.register("nexdev_garages:server:custom-export", function(src)
   if not canManageCustomGarages(src) then
     return { ok = false, notice = Locale.commandPermissionsError }
   end
@@ -592,7 +592,7 @@ lib.callback.register("nexdev_garages:server:custom-garage-export", function(src
   }
 end)
 
-lib.callback.register("nexdev_garages:server:custom-garage-import", function(src, payload)
+lib.callback.register("nexdev_garages:server:custom-import", function(src, payload)
   if not canManageCustomGarages(src) then
     return { ok = false, notice = Locale.commandPermissionsError }
   end
@@ -638,7 +638,7 @@ lib.callback.register("nexdev_garages:server:custom-garage-import", function(src
 
   LoadCustomGarages()
   ReloadGarageRegistry()
-  TriggerClientEvent("nexdev_garages:client:update-blips-text-uis", -1)
+  TriggerClientEvent("nexdev_garages:client:world-refresh", -1)
 
   Nex.Audit.Log(src, "import_garages", "", nil, { count = imported })
 

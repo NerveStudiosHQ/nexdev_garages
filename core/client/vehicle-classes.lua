@@ -71,11 +71,11 @@ function GetVehicleSpeedClass(modelOrVehicle, isEntity)
   return ResolveVehicleSpeedClass(modelName, maxFlat)
 end
 
-lib.callback.register("nexdev_garages:client:get-speed-class", function(model)
+lib.callback.register("nexdev_garages:client:classes-resolve", function(model)
   return GetVehicleSpeedClass(model)
 end)
 
-lib.callback.register("nexdev_garages:client:get-speed-classes", function(models)
+lib.callback.register("nexdev_garages:client:classes-resolve-many", function(models)
   local out = {}
   for _, model in ipairs(models or {}) do
     out[model] = GetVehicleSpeedClass(model)

@@ -189,7 +189,7 @@ local function buildTargetOptions(garageId, vehicleType, garageType, qbStyle)
     label = openLabel,
     [qbStyle and "targeticon" or "icon"] = qbStyle and "fas fa-warehouse" or "warehouse",
     [qbStyle and "action" or "onSelect"] = function()
-      TriggerEvent("nexdev_garages:client:open-garage", garageId, vehicleType, false)
+      TriggerEvent("nexdev_garages:client:menu-show", garageId, vehicleType, false)
     end
   }
 
@@ -201,7 +201,7 @@ local function buildTargetOptions(garageId, vehicleType, garageType, qbStyle)
     label = Controls.storeVehicle.prompt,
     [qbStyle and "targeticon" or "icon"] = qbStyle and "fas fa-warehouse" or "warehouse",
     [qbStyle and "action" or "onSelect"] = function()
-      TriggerEvent("nexdev_garages:client:store-vehicle", garageId, vehicleType, false)
+      TriggerEvent("nexdev_garages:client:menu-store-request", garageId, vehicleType, false)
     end
   }
 
@@ -263,7 +263,7 @@ function Nex.Bridge.Client.AddVehicleParkTarget(vehicle, garageId, vehicleType)
   local optionName = ("nexdev_garages_park_%s"):format(garageId)
 
   local onStore = function()
-    TriggerEvent("nexdev_garages:client:store-vehicle", garageId, vehicleType, false)
+    TriggerEvent("nexdev_garages:client:menu-store-request", garageId, vehicleType, false)
   end
 
   if resource == "ox_target" or (resource == "auto" and GetResourceState("ox_target") == "started") then
@@ -382,7 +382,7 @@ function Nex.Bridge.Client.Notify(msg, type, time)
   notify(msg, type or "success", time or 5000)
 end
 
-RegisterNetEvent("nexdev_garages:client:notify", function(...)
+RegisterNetEvent("nexdev_garages:client:bridge-notify", function(...)
   Nex.Bridge.Client.Notify(...)
 end)
 
@@ -512,7 +512,7 @@ local fuelGetHandlers = {
 
   ["ti_fuel"] = function(vehicle)
     local level, fuelType = exports["ti_fuel"]:getFuel(vehicle)
-    TriggerServerEvent("nexdev_garages:server:save-ti-fuel-type", Nex.Bridge.Client.GetPlate(vehicle), fuelType)
+    TriggerServerEvent("nexdev_garages:server:bridge-fuel-type-save", Nex.Bridge.Client.GetPlate(vehicle), fuelType)
     return NormalizeFuelPercent(level)
   end,
 
@@ -557,7 +557,7 @@ local fuelSetHandlers = {
   end,
 
   ["ti_fuel"] = function(vehicle, fuelLevel)
-    local fuelType = lib.callback.await("nexdev_garages:server:get-ti-fuel-type", false, Nex.Bridge.Client.GetPlate(vehicle))
+    local fuelType = lib.callback.await("nexdev_garages:server:bridge-fuel-type-fetch", false, Nex.Bridge.Client.GetPlate(vehicle))
     exports["ti_fuel"]:setFuel(vehicle, NormalizeFuelPercent(fuelLevel), fuelType or nil)
   end,
 
@@ -736,7 +736,7 @@ function Nex.Bridge.Client.GetPlate(vehicle)
   if not plate or plate == "" then return false end
 
   if GetResourceState("brazzers-fakeplates") == "started" then
-    local originalPlate = lib.callback.await("nexdev_garages:server:brazzers-get-plate-from-fakeplate", false, plate)
+    local originalPlate = lib.callback.await("nexdev_garages:server:plate-from-fake", false, plate)
     if originalPlate then plate = originalPlate end
   end
 

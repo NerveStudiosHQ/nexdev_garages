@@ -67,7 +67,7 @@ exports("TrackVehicle", function(src, plate)
     return false
   end
 
-  TriggerClientEvent("nexdev_garages:client:track-vehicle", src, plate)
+  TriggerClientEvent("nexdev_garages:client:vehicle-track", src, plate)
   return true
 end)
 

@@ -3,7 +3,7 @@
 --
 
 -- Used by the ESX /admincar replacement (bridge/esx) — admin only, existence check
-lib.callback.register("nexdev_garages:server:get-vehicle", function(src, _model, plate)
+lib.callback.register("nexdev_garages:server:vehicle-fetch", function(src, _model, plate)
   if not Nex.Bridge.Server.IsAdmin(src) then return false end
   if not plate then return false end
   return Nex.DB.GetVehicleByPlate(trimPlate(plate)) or false
@@ -20,10 +20,10 @@ RegisterCommand(Nex.Config.Commands.changePlate or "vplate", function(source)
     return Nex.Bridge.Server.Notify(src, Locale.commandPermissionsError, "error")
   end
 
-  TriggerClientEvent("nexdev_garages:client:open-plate-modal", src)
+  TriggerClientEvent("nexdev_garages:client:plate-show-modal", src)
 end, false)
 
-lib.callback.register("nexdev_garages:server:change-plate", function(src, oldPlate, newPlate)
+lib.callback.register("nexdev_garages:server:plate-change", function(src, oldPlate, newPlate)
   if not Nex.Bridge.Server.IsAdmin(src) then
     return { ok = false, notice = Locale.commandPermissionsError }
   end

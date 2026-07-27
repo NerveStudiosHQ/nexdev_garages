@@ -7,16 +7,16 @@ if (Nex.Config.Framework == "auto" and GetResourceState("qbx_core") == "started"
 
   RegisterNetEvent("QBCore:Client:OnPlayerLoaded", function()
     Nex.PlayerData = exports.qbx_core:GetPlayerData()
-    TriggerEvent("nexdev_garages:client:update-blips-text-uis")
+    TriggerEvent("nexdev_garages:client:world-refresh")
   end)
 
   RegisterNetEvent("QBCore:Client:OnJobUpdate", function(job)
     Nex.PlayerData.job = job
-    TriggerEvent("nexdev_garages:client:update-blips-text-uis")
+    TriggerEvent("nexdev_garages:client:world-refresh")
   end)
 
   RegisterNetEvent("QBCore:Client:OnGangUpdate", function(gang)
     Nex.PlayerData.gang = gang
-    TriggerEvent("nexdev_garages:client:update-blips-text-uis")
+    TriggerEvent("nexdev_garages:client:world-refresh")
   end)
 end

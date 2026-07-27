@@ -14,7 +14,7 @@ local Integrations = Nex.Config.Integrations
 ---@param msg string
 ---@param type "success" | "warning" | "error"
 function Nex.Bridge.Server.Notify(src, msg, type)
-  TriggerClientEvent("nexdev_garages:client:notify", src, msg, type, 5000)
+  TriggerClientEvent("nexdev_garages:client:bridge-notify", src, msg, type, 5000)
 end
 
 ---@param src integer
@@ -420,7 +420,7 @@ local function ensureTiFuelColumn()
   tiFuelColumnEnsured = true
 end
 
-RegisterNetEvent("nexdev_garages:server:save-ti-fuel-type", function(plate, fuelType)
+RegisterNetEvent("nexdev_garages:server:bridge-fuel-type-save", function(plate, fuelType)
   local src = source
   plate = trimPlate(plate or "")
   if plate == "" then return end
@@ -443,7 +443,7 @@ RegisterNetEvent("nexdev_garages:server:save-ti-fuel-type", function(plate, fuel
   )
 end)
 
-lib.callback.register("nexdev_garages:server:get-ti-fuel-type", function(src, plate)
+lib.callback.register("nexdev_garages:server:bridge-fuel-type-fetch", function(src, plate)
   plate = trimPlate(plate or "")
   if plate == "" then return false end
 
@@ -469,14 +469,14 @@ end)
 --
 
 if GetResourceState("brazzers-fakeplates") == "started" then
-  lib.callback.register("nexdev_garages:server:brazzers-get-plate-from-fakeplate", function(src, fakeplate)
+  lib.callback.register("nexdev_garages:server:plate-from-fake", function(src, fakeplate)
     if not Nex.Bridge.Server.IsAdmin(src) then return false end
     return MySQL.scalar.await(
       ("SELECT plate FROM %s WHERE fakeplate = ?"):format(Nex.Bridge.VehiclesTable), { fakeplate }
     ) or false
   end)
 
-  lib.callback.register("nexdev_garages:server:brazzers-get-fakeplate-from-plate", function(src, plate)
+  lib.callback.register("nexdev_garages:server:plate-to-fake", function(src, plate)
     if not Nex.Bridge.Server.IsAdmin(src) then return false end
     return MySQL.scalar.await(
       ("SELECT fakeplate FROM %s WHERE plate = ?"):format(Nex.Bridge.VehiclesTable), { plate }

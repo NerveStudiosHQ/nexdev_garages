@@ -110,7 +110,7 @@ end
 -- Store vehicle
 --
 
-RegisterNetEvent("nexdev_garages:client:store-vehicle", function(garageId, _, _)
+RegisterNetEvent("nexdev_garages:client:menu-store-request", function(garageId, _, _)
   if storingVehicle then return end
 
   if Nex.Bridge.Client.IsPlayerDead() then
@@ -154,7 +154,7 @@ RegisterNetEvent("nexdev_garages:client:store-vehicle", function(garageId, _, _)
   local model = GetEntityArchetypeName(vehicle) or GetEntityModel(vehicle)
 
   -- Server decides whether this vehicle may be stored here (ownership, job/gang, type)
-  local check = lib.callback.await("nexdev_garages:server:can-store-vehicle", false, plate, garageId, model)
+  local check = lib.callback.await("nexdev_garages:server:vehicle-can-store", false, plate, garageId, model)
   if not check or not check.ok then
     return Nex.Bridge.Client.Notify(check and check.notice or Locale.vehicleStoreError, "error")
   end
@@ -207,7 +207,7 @@ RegisterNetEvent("nexdev_garages:client:store-vehicle", function(garageId, _, _)
       return Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
     end
 
-    local success = lib.callback.await("nexdev_garages:server:store-vehicle", false, plate, garageId, {
+    local success = lib.callback.await("nexdev_garages:server:vehicle-store", false, plate, garageId, {
       props = stats.props,
       fuel = stats.fuel,
       engine = stats.engine,
@@ -256,7 +256,7 @@ function TakeOutVehicleFromUi(plate, cb)
   if not CurrentGarage then return cb({ ok = false }) end
 
   local garageId = CurrentGarage.id
-  local resp = lib.callback.await("nexdev_garages:server:takeout-vehicle", false, plate, garageId)
+  local resp = lib.callback.await("nexdev_garages:server:vehicle-takeout", false, plate, garageId)
 
   if not resp or not resp.ok then
     return cb({ ok = false, notice = resp and resp.notice or nil })
@@ -277,11 +277,11 @@ function TakeOutVehicleFromUi(plate, cb)
   local spawned = SpawnOwnedVehicle(resp.row, CurrentGarage.spawn, resp.origin or "personal")
   if not spawned then
     if useAnim and useFade then screenFadeIn(fadeMs) end
-    TriggerServerEvent("nexdev_garages:server:takeout-failed", plate, garageId)
+    TriggerServerEvent("nexdev_garages:server:vehicle-takeout-failed", plate, garageId)
     return Nex.Bridge.Client.Notify(Locale.vehicleStoreError, "error")
   end
 
-  TriggerServerEvent("nexdev_garages:server:takeout-success", plate)
+  TriggerServerEvent("nexdev_garages:server:vehicle-takeout-done", plate)
 
   if useAnim and useFade then
     Wait(150)
@@ -311,7 +311,7 @@ end
 ---@param plate string
 ---@return boolean tracked
 function TrackVehicleBlip(plate)
-  local coords = lib.callback.await("nexdev_garages:server:get-vehicle-coords", false, plate)
+  local coords = lib.callback.await("nexdev_garages:server:vehicle-coords", false, plate)
   if not coords then
     Nex.Bridge.Client.Notify(Locale.vehicleNotInGarage, "error")
     return false
@@ -354,7 +354,7 @@ function TrackVehicleBlip(plate)
 
           -- Same ownership-validated lookup as the initial fix; the server
           -- resolves the entity no matter who is driving or how far away
-          local c = lib.callback.await("nexdev_garages:server:get-vehicle-coords", false, plate)
+          local c = lib.callback.await("nexdev_garages:server:vehicle-coords", false, plate)
           if token ~= trackToken then return end
 
           if not c then
@@ -390,7 +390,7 @@ function TrackVehicle(plate)
   end
 end
 
-RegisterNetEvent("nexdev_garages:client:track-vehicle", function(plate)
+RegisterNetEvent("nexdev_garages:client:vehicle-track", function(plate)
   TrackVehicle(plate)
 end)
 
@@ -405,7 +405,7 @@ end)
 function SpawnJobVehicleFromUi(index, livery, extras, cb)
   if not CurrentGarage then return cb({ ok = false }) end
 
-  local entry = lib.callback.await("nexdev_garages:server:get-job-spawner-entry", false, CurrentGarage.id, index)
+  local entry = lib.callback.await("nexdev_garages:server:spawner-entry", false, CurrentGarage.id, index)
   if not entry then
     return cb({ ok = false, notice = Locale.actionNotAllowedError })
   end

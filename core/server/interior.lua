@@ -35,7 +35,7 @@ local function getInteriorVehicleRows(garage, identifier, jobName, gangName, gra
   return rows
 end
 
-lib.callback.register("nexdev_garages:server:enter-interior", function(src, garageId)
+lib.callback.register("nexdev_garages:server:interior-enter", function(src, garageId)
   local allowed, garage = IsGarageAccessibleToPlayer(src, garageId)
   if not allowed or not garage then return { ok = false } end
   if garage.garageType == "impound" then return { ok = false } end
@@ -72,7 +72,7 @@ lib.callback.register("nexdev_garages:server:enter-interior", function(src, gara
   return { ok = true, vehicles = parked }
 end)
 
-lib.callback.register("nexdev_garages:server:exit-interior", function(src)
+lib.callback.register("nexdev_garages:server:interior-exit", function(src)
   local session = playersInside[src]
   local previous = 0
   if Nex.Config.ReturnToPreviousRoutingBucket and session and session.bucket then
@@ -96,7 +96,7 @@ end)
 local CINEMATIC_BUCKET_BASE = 30000
 local playersInCinematic = {} -- src -> previous bucket
 
-lib.callback.register("nexdev_garages:server:cinematic-enter-bucket", function(src)
+lib.callback.register("nexdev_garages:server:cinematic-enter", function(src)
   if playersInCinematic[src] ~= nil then return true end -- already isolated
 
   playersInCinematic[src] = GetPlayerRoutingBucket(src)
@@ -106,7 +106,7 @@ lib.callback.register("nexdev_garages:server:cinematic-enter-bucket", function(s
   return true
 end)
 
-lib.callback.register("nexdev_garages:server:cinematic-exit-bucket", function(src)
+lib.callback.register("nexdev_garages:server:cinematic-exit", function(src)
   local previous = playersInCinematic[src]
   if previous == nil then return true end
 
