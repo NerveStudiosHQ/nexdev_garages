@@ -538,22 +538,47 @@ RegisterNUICallback("nexdev_garages:nui:rename-vehicle", function(body, cb)
   cb(resp or { ok = false })
 end)
 
+-- Vehicle the open /aplate modal is targeting. Captured when the modal opens so
+-- the write can't drift onto a different car while the admin types.
+local plateTargetVehicle = nil
+
 RegisterNUICallback("nexdev_garages:nui:plate-confirm", function(body, cb)
-  local newPlate = trimPlate(tostring(body.newPlate or "")):upper()
+  -- Normalized exactly as the server normalizes it, so the DB row and the
+  -- entity can never end up carrying different plates.
+  local newPlate = trimPlate(tostring(body.newPlate or "")):upper():sub(1, 8)
   if not Nex.Bridge.Client.RejectFilteredText(newPlate ~= "" and newPlate or nil, cb) then
     return
   end
 
-  local resp = lib.callback.await("nexdev_garages:server:plate-change", false, body.plate, body.newPlate)
+  local resp = lib.callback.await("nexdev_garages:server:plate-change", false, body.plate, newPlate)
   if Nex.Bridge.Client.FinishNuiIfFiltered(resp, cb) then return end
   if resp and resp.ok then
-    -- Update the physical vehicle too, if it's still nearby
-    local vehicle = GetClosestVehicleToPed(10.0)
-    if vehicle and trimPlate(GetVehicleNumberPlateText(vehicle)) == trimPlate(body.plate) then
-      SetVehicleNumberPlateText(vehicle, body.newPlate)
+    -- Prefer the entity captured when the modal opened; re-running a closest
+    -- lookup here finds nothing if the admin walked off while typing, and the
+    -- plate would then change in the DB only.
+    local vehicle = plateTargetVehicle
+    if not vehicle or not DoesEntityExist(vehicle) then
+      vehicle = GetClosestVehicleToPed(10.0)
     end
 
-    Nex.Bridge.Client.Notify(localeFormat(Locale.vehiclePlateUpdateSuccess, body.newPlate), "success")
+    if
+      vehicle
+      and DoesEntityExist(vehicle)
+      and trimPlate(GetVehicleNumberPlateText(vehicle)) == trimPlate(body.plate)
+    then
+      -- A networked vehicle ignores plate writes from a client that does not
+      -- own it, which is why the DB updated but the car kept its old plate.
+      NetworkRequestControlOfEntity(vehicle)
+      local timeout = GetGameTimer() + 2000
+      while not NetworkHasControlOfEntity(vehicle) and GetGameTimer() < timeout do
+        Wait(25)
+      end
+
+      SetVehicleNumberPlateText(vehicle, newPlate)
+    end
+
+    plateTargetVehicle = nil
+    Nex.Bridge.Client.Notify(localeFormat(Locale.vehiclePlateUpdateSuccess, newPlate), "success")
     CloseNui()
   elseif resp and resp.notice then
     Nex.Bridge.Client.Notify(resp.notice, "error")
@@ -576,5 +601,6 @@ RegisterNetEvent("nexdev_garages:client:plate-show-modal", function()
   local plate = Nex.Bridge.Client.GetPlate(vehicle)
   if not plate then return end
 
+  plateTargetVehicle = vehicle
   OpenNui("nexdev_garages:nui:open-plate-modal", { plate = plate })
 end)
