@@ -1,5 +1,5 @@
 --
--- NEX Garages — speed-class lookup via fInitialDriveMaxFlatVel handling field.
+-- NEX.dev Garages — speed-class lookup via fInitialDriveMaxFlatVel handling field.
 --
 
 local maxFlatCache = {}

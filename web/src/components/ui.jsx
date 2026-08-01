@@ -264,7 +264,7 @@ export function Select({ value, onChange, children, className = "", disabled }) 
           {open && pos && (
             <motion.div
               ref={menuRef}
-              data-nex-select-menu
+              data-nexdev-select-menu
               className="fixed z-[500] max-h-[240px] overflow-y-auto bg-ox-surface border border-ox-border-light rounded-[9px] shadow-[0_0_0_1px_rgba(0,0,0,0.5),0_18px_50px_-10px_rgba(0,0,0,0.8)] py-[5px]"
               style={{ left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom }}
               initial={{ opacity: 0, y: pos.top != null ? -4 : 4, scale: 0.99 }}
@@ -466,7 +466,7 @@ export function StatBar({ label, value }) {
     Renders through a portal into the app root so the dialog is sized against
     the design space, never against the panel that opened it (panels are
     overflow-hidden and would clip a tall dialog). The app root — not
-    document.body — is the target so nex:hide still hides open dialogs. */
+    document.body — is the target so nexdev_garages:nui:hide still hides open dialogs. */
 export function Modal({ open, onClose, title, subtitle, icon, width = 400, children, footer }) {
   // Escape closes only this dialog, not the panel behind it. Capture phase so
   // the app-level close handler never sees the event; an open Select dropdown
@@ -475,7 +475,7 @@ export function Modal({ open, onClose, title, subtitle, icon, width = 400, child
     if (!open) return
     const onKey = (e) => {
       if (e.key !== "Escape") return
-      if (document.querySelector("[data-nex-select-menu]")) return
+      if (document.querySelector("[data-nexdev-select-menu]")) return
       e.stopPropagation()
       if (onClose) onClose()
     }
@@ -530,7 +530,7 @@ export function Modal({ open, onClose, title, subtitle, icon, width = 400, child
         </motion.div>
       )}
     </AnimatePresence>,
-    document.getElementById("nex-app-root") ?? document.body
+    document.getElementById("nexdev-app-root") ?? document.body
   )
 }
 

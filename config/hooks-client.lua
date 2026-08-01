@@ -1,5 +1,5 @@
 --
--- NEX Garages — client hooks
+-- NEX.dev Garages — client hooks
 -- Drop your own code into these events/callbacks to integrate other resources.
 --
 

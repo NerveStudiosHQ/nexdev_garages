@@ -6,7 +6,7 @@
   ██║ ╚████║███████╗██╔╝ ██╗    ╚██████╔╝██║  ██║██║  ██║██║  ██║╚██████╔╝███████╗███████║
   ╚═╝  ╚═══╝╚══════╝╚═╝  ╚═╝     ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚══════╝
 
-  NEX Garages — general configuration
+  NEX.dev Garages — general configuration
 
   The config is split per domain:
     config/main.lua             this file — locale, framework, misc toggles

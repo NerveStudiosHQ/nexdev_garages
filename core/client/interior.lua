@@ -1,5 +1,5 @@
 --
--- NEX Garages — interiors: underground showroom players can walk around in.
+-- NEX.dev Garages — interiors: underground showroom players can walk around in.
 -- Uses a per-player routing bucket (server-side) so players don't see each other.
 --
 

@@ -1,5 +1,5 @@
 --
--- NEX Garages — DB layer.
+-- NEX.dev Garages — DB layer.
 -- SQL is written once with @table / @id / @props placeholders which are
 -- substituted at load time for the active framework (QB: player_vehicles /
 -- citizenid / mods — ESX: owned_vehicles / owner / vehicle).

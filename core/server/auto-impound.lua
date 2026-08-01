@@ -1,5 +1,5 @@
 --
--- NEX Garages — auto-impound abandoned left-out vehicles
+-- NEX.dev Garages — auto-impound abandoned left-out vehicles
 --
 
 local function autoImpoundRow(row, lot, fee, retrievable)

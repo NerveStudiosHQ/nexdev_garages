@@ -1,5 +1,5 @@
 --
--- NEX Garages — server security helpers
+-- NEX.dev Garages — server security helpers
 -- Pending takeout/spawn ledgers, proximity, entity plate lookups, sell locks.
 --
 

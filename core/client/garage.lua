@@ -1,5 +1,5 @@
 --
--- NEX Garages — garage core: storing, taking out, tracking, job spawner.
+-- NEX.dev Garages — garage core: storing, taking out, tracking, job spawner.
 --
 
 local storingVehicle = false

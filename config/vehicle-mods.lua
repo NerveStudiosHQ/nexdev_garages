@@ -1,5 +1,5 @@
 --[[
-  NEX Garages — show stored performance mods in the garage UI
+  NEX.dev Garages — show stored performance mods in the garage UI
   Values are read from saved vehicle props (mods column / ESX vehicle column).
 ]]
 

@@ -6,7 +6,7 @@
   ██║╚██╗██║██╔══╝   ██╔██╗     ██║   ██║██╔══██║██╔══██╗██╔══██║██║   ██║██╔══╝  ╚════██║
   ██║ ╚████║███████╗██╔╝ ██╗    ╚██████╔╝██║  ██║██║  ██║██║  ██║╚██████╔╝███████╗███████║
   ╚═╝  ╚═══╝╚══════╝╚═╝  ╚═╝     ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚══════╝
-  NEX Garages — vehicle spawning, retrieval, transfers & labels
+  NEX.dev Garages — vehicle spawning, retrieval, transfers & labels
 ]]
 
 -- ── Vehicle spawning & persistence ────────────────────────────────────────────

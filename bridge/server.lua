@@ -1,5 +1,5 @@
 --
--- NEX Garages — server bridge
+-- NEX.dev Garages — server bridge
 -- Every framework / third-party touchpoint on the server, organised as
 -- handler tables: add a new integration by adding an entry, not an elseif.
 --

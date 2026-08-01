@@ -1,5 +1,5 @@
 --[[
-  NEX Garages — walk-in garage interior (showroom IPL)
+  NEX.dev Garages — walk-in garage interior (showroom IPL)
 ]]
 
 Nex.Config.Interior = {

@@ -3,7 +3,7 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "nex-garages-ui",
+      "name": "nexdev_garages-ui",
       "dependencies": {
         "motion": "^11.15.0",
         "react": "^18.3.1",

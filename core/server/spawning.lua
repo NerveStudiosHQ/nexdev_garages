@@ -1,5 +1,5 @@
 --
--- NEX Garages — spawning support: server-setter creation, spawner plates, job spawner lists.
+-- NEX.dev Garages — spawning support: server-setter creation, spawner plates, job spawner lists.
 --
 
 -- Server-setter spawn path (Nex.Config.Spawning.useServerSetter)

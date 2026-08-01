@@ -1,5 +1,5 @@
 --
--- NEX Garages — shared runtime (locale resolution + helpers)
+-- NEX.dev Garages — shared runtime (locale resolution + helpers)
 -- The Nex namespace itself is created in config/main.lua, which loads first.
 --
 

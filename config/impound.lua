@@ -1,5 +1,5 @@
 --[[
-  NEX Garages — impound behaviour (locations in config/impound-locations.lua)
+  NEX.dev Garages — impound behaviour (locations in config/impound-locations.lua)
 ]]
 
 Nex.Config.Impound = {

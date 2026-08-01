@@ -1,5 +1,5 @@
 --
--- NEX Garages — Qbox client adapter
+-- NEX.dev Garages — Qbox client adapter
 --
 
 if (Nex.Config.Framework == "auto" and GetResourceState("qbx_core") == "started") or Nex.Config.Framework == "Qbox" then

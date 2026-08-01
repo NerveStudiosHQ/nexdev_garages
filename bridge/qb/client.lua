@@ -1,5 +1,5 @@
 --
--- NEX Garages — QBCore client adapter
+-- NEX.dev Garages — QBCore client adapter
 --
 
 if (Nex.Config.Framework == "auto" and GetResourceState("qb-core") == "started") or Nex.Config.Framework == "QBCore" then

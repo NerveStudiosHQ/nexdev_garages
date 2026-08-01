@@ -1,5 +1,5 @@
 --
--- NEX Garages — QBCore server adapter (qb-phone / qb-vehiclesales compatibility)
+-- NEX.dev Garages — QBCore server adapter (qb-phone / qb-vehiclesales compatibility)
 --
 
 if (Nex.Config.Framework == "auto" and GetResourceState("qb-core") == "started") or Nex.Config.Framework == "QBCore" then

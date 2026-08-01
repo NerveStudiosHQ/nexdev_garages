@@ -30,13 +30,13 @@ function applyUiTheme(ui) {
   const root = document.documentElement
   const accent = hexToTriplet(ui.accent)
   const accentText = hexToTriplet(ui.accentText)
-  if (accent) root.style.setProperty("--nex-accent", accent)
-  if (accentText) root.style.setProperty("--nex-accent-text", accentText)
+  if (accent) root.style.setProperty("--nexdev-accent", accent)
+  if (accentText) root.style.setProperty("--nexdev-accent-text", accentText)
 }
 
 /** Hosts the classic action modals (rename / transfer / share / sell) over
     the cinematic scene. The Lua side grants NUI focus while one is open and
-    refreshes the cinematic when it reports back via nex:cinematicModalClosed. */
+    refreshes the cinematic when it reports back via nexdev_garages:nui:cinematic-modal-closed. */
 function CinematicActionModals({ cineModal, onClose, flash }) {
   if (!cineModal) return null
 
@@ -189,7 +189,7 @@ export default function App() {
 
   return (
     <div
-      id="nex-app-root"
+      id="nexdev-app-root"
       className={`w-full h-full flex items-center justify-center font-sans text-ox-text overflow-hidden relative ${
         isBrowser ? "browser-bg" : ""
       } ${hidden ? "invisible pointer-events-none" : ""}`}

@@ -1,5 +1,5 @@
 --[[
-  NEX Garages — optional gameplay & admin features
+  NEX.dev Garages — optional gameplay & admin features
 ]]
 
 Nex.Config.Features = {

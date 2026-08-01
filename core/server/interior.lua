@@ -1,5 +1,5 @@
 --
--- NEX Garages — interior routing buckets: each player browses the showroom alone.
+-- NEX.dev Garages — interior routing buckets: each player browses the showroom alone.
 --
 
 local INTERIOR_BUCKET_BASE = 20000

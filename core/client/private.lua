@@ -1,5 +1,5 @@
 --
--- NEX Garages — private garages: admin/realestate UI flows.
+-- NEX.dev Garages — private garages: admin/realestate UI flows.
 --
 
 -- Server verified permissions for the command and sends us the data

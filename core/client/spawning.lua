@@ -1,5 +1,5 @@
 --
--- NEX Garages — vehicle spawning: spawn point selection + client/server-setter paths.
+-- NEX.dev Garages — vehicle spawning: spawn point selection + client/server-setter paths.
 --
 
 local SPAWN_CLEAR_RADIUS = 2.5

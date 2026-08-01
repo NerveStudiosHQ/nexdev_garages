@@ -1,5 +1,5 @@
 --[[
-  NEX Garages — store / park presentation (progress, fade, exit animation)
+  NEX.dev Garages — store / park presentation (progress, fade, exit animation)
 ]]
 
 Nex.Config.StoreAnimation = {

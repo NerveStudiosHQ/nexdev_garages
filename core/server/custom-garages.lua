@@ -1,5 +1,5 @@
 --
--- NEX Garages — in-game garage creator: admin command + CRUD callbacks.
+-- NEX.dev Garages — in-game garage creator: admin command + CRUD callbacks.
 --
 
 Nex.CustomGarages = {} -- id -> definition

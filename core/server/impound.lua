@@ -1,5 +1,5 @@
 --
--- NEX Garages — impound: lot views, police impound command, release/return handling.
+-- NEX.dev Garages — impound: lot views, police impound command, release/return handling.
 --
 
 lib.callback.register("nexdev_garages:server:impound-fetch", function(src, garageId)

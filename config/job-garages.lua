@@ -1,5 +1,5 @@
 --[[
-  NEX Garages — job garage locations
+  NEX.dev Garages — job garage locations
 ]]
 
 local blips = Nex.Config.GarageDefaults.blips

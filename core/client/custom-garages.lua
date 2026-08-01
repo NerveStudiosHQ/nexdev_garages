@@ -1,5 +1,5 @@
 --
--- NEX Garages — in-game garage creator: admin UI flows.
+-- NEX.dev Garages — in-game garage creator: admin UI flows.
 --
 
 local placementVehicle = nil

@@ -1,5 +1,5 @@
 --[[
-  NEX Garages — gang garage locations (QBCore/Qbox by default)
+  NEX.dev Garages — gang garage locations (QBCore/Qbox by default)
 ]]
 
 local blips = Nex.Config.GarageDefaults.blips

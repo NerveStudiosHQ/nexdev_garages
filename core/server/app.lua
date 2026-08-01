@@ -1,5 +1,5 @@
 --
--- NEX Garages — server entrypoint: misc callbacks + staff commands.
+-- NEX.dev Garages — server entrypoint: misc callbacks + staff commands.
 --
 
 -- Used by the ESX /admincar replacement (bridge/esx) — admin only, existence check

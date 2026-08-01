@@ -1,5 +1,5 @@
 --
--- NEX Garages — map presence: blips, interaction zones, markers and prompts.
+-- NEX.dev Garages — map presence: blips, interaction zones, markers and prompts.
 -- Everything created here is tracked in `handles` and rebuilt from scratch
 -- whenever garage availability changes (job switch, private garage updates...).
 --

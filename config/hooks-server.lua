@@ -1,4 +1,4 @@
 --
--- NEX Garages — server hooks
+-- NEX.dev Garages — server hooks
 -- Add your own server-side integrations here.
 --

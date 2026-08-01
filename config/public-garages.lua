@@ -1,5 +1,5 @@
 --[[
-  NEX Garages — public garage locations
+  NEX.dev Garages — public garage locations
   Every garage name must be UNIQUE across all garage / impound sections.
 
   Entry fields:

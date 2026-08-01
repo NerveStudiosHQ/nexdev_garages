@@ -1,5 +1,5 @@
 --
--- NEX Garages — vehicle helpers: stats capture/apply, class checks, closest vehicle.
+-- NEX.dev Garages — vehicle helpers: stats capture/apply, class checks, closest vehicle.
 --
 
 -- GTA vehicle classes: 14 = boats, 15 = helicopters, 16 = planes

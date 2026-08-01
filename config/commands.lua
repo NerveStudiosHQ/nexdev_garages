@@ -1,5 +1,5 @@
 --[[
-  NEX Garages — staff commands
+  NEX.dev Garages — staff commands
 ]]
 
 Nex.Config.Commands = {

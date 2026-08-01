@@ -10,8 +10,8 @@ export default {
       colors: {
         // Config-driven accent (Nex.Config.UI). Defaults to the stock
         // monochrome look via the :root variables in index.css.
-        accent: "rgb(var(--nex-accent) / <alpha-value>)",
-        "accent-text": "rgb(var(--nex-accent-text) / <alpha-value>)",
+        accent: "rgb(var(--nexdev-accent) / <alpha-value>)",
+        "accent-text": "rgb(var(--nexdev-accent-text) / <alpha-value>)",
 
         // ── Solid Mantine dark scale — no alpha washes anywhere ──────────
         // Mirrors the surface ladder documented at the top of index.css so
@@ -32,8 +32,8 @@ export default {
           muted: "#909296",
           subtle: "#c1c2c5",
           text: "#c1c2c5",
-          bright: "rgb(var(--nex-accent) / <alpha-value>)",
-          accent: "rgb(var(--nex-accent) / <alpha-value>)",
+          bright: "rgb(var(--nexdev-accent) / <alpha-value>)",
+          accent: "rgb(var(--nexdev-accent) / <alpha-value>)",
           danger: "#f87171",
           "danger-dim": "#2b1d1f",
           "danger-glow": "#6e3a3e",
@@ -57,7 +57,7 @@ export default {
         modal:
           "0 0 0 1px rgba(0,0,0,0.55), 0 30px 70px -14px rgba(0,0,0,0.82), inset 0 1px 0 rgba(255,255,255,0.05)",
         card: "0 1px 2px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.035)",
-        "glow-accent": "0 0 0 3px rgb(var(--nex-accent) / 0.14)",
+        "glow-accent": "0 0 0 3px rgb(var(--nexdev-accent) / 0.14)",
         "glow-danger": "0 0 0 3px rgba(239,68,68,0.16)",
         inset: "inset 0 1px 3px rgba(0,0,0,0.45)",
       },

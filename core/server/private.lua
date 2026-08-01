@@ -1,5 +1,5 @@
 --
--- NEX Garages — private garages: admin/realestate command + CRUD callbacks.
+-- NEX.dev Garages — private garages: admin/realestate command + CRUD callbacks.
 --
 
 ---@param src integer

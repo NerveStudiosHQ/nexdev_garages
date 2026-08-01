@@ -1,5 +1,5 @@
 --[[
-  NEX Garages — impound lot locations (behaviour/settings in config/impound.lua)
+  NEX.dev Garages — impound lot locations (behaviour/settings in config/impound.lua)
 ]]
 
 local blips = Nex.Config.GarageDefaults.blips

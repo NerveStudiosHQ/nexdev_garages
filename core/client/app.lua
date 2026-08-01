@@ -1,5 +1,5 @@
 --
--- NEX Garages — NUI hub: focus management, payload building, NUI callbacks
+-- NEX.dev Garages — NUI hub: focus management, payload building, NUI callbacks
 -- and the top-level open-garage entrypoint used by zones/targets/other scripts.
 --
 

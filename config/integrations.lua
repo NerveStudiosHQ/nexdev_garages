@@ -1,5 +1,5 @@
 --[[
-  NEX Garages — third-party integrations
+  NEX.dev Garages — third-party integrations
 ]]
 
 Nex.Config.Integrations = {

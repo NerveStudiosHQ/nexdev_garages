@@ -1,5 +1,5 @@
 --[[
-  NEX Garages — in-game garage creator (replaces editing the location config files)
+  NEX.dev Garages — in-game garage creator (replaces editing the location config files)
 ]]
 
 Nex.Config.CustomGarages = {

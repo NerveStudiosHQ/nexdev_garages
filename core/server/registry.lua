@@ -1,5 +1,5 @@
 --
--- NEX Garages — garage registry: merges config locations, DB private garages
+-- NEX.dev Garages — garage registry: merges config locations, DB private garages
 -- and garages registered at runtime by third-party resources (housing scripts etc).
 --
 

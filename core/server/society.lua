@@ -1,5 +1,5 @@
 --
--- NEX Garages — job & gang vehicle admin commands:
+-- NEX.dev Garages — job & gang vehicle admin commands:
 --   /setjobvehicle <job> <minRank>     /removejobvehicle <playerId>
 --   /setgangvehicle <gang> <minRank>   /removegangvehicle <playerId>
 --

@@ -1,5 +1,5 @@
 --
--- NEX Garages — framework bridge bootstrap (shared)
+-- NEX.dev Garages — framework bridge bootstrap (shared)
 -- Detects the running framework and records which tables/columns to use.
 --
 

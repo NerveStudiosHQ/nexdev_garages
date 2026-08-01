@@ -6,19 +6,19 @@ Single source of truth between `core/client/app.lua` and the React app.
 
 | action | data | purpose |
 |---|---|---|
-| `nex:openGarage` | see GaragePayload below | open main garage panel (personal/job/gang/impound/private all use this) |
-| `nex:openSpawner` | `{ garageId, garageLabel, vehicleType, vehicles: SpawnerVehicle[], locale, format }` | job garage "spawner" list |
-| `nex:openImpoundLot` | `{ plate, model, name, lots: string[], timeOptions: number[], locale, format }` | police `iv` command modal |
-| `nex:openPrivateGarages` | `{ garages: PrivGarage[], players: Player[], locale, format }` | `/privategarages` admin UI |
-| `nex:openPlateModal` | `{ plate, locale }` | `/vplate` admin modal |
-| `nex:openSellOffer` | `{ sellerName, vehicleName, plate, price, timeoutSeconds, locale, format }` | buyer-side confirmation for an incoming vehicle sale |
-| `nex:sellOfferEnded` | – | dismiss the sell-offer modal (expired / seller left); other views unaffected |
-| `nex:cinematicUpdate` | `{ vehicle: Vehicle, index, total, garageLabel, returnCost, locale, format, ui }` | cinematic garage browser HUD (open + every vehicle switch); overlay only — NUI focus is never taken, input stays in-game |
-| `nex:cinematicClose` | – | dismiss the cinematic overlay; other views unaffected |
-| `nex:cinematicWipe` | `{ ui? }` | full-screen single-panel wipe, fired on cinematic entry AND exit; screen fully covered at ~450ms, Lua cuts behind it at WIPE_COVER_MS (550) — keep the timings in sync |
-| `nex:cinematicActions` | `{ open, items: [{id,label,cost?}], selected }` | actions drawer in the cinematic HUD; Lua owns the input, `selected` is 1-based; `{ open: false }` hides it |
-| `nex:cinematicModal` | `{ kind: "rename"\|"transfer"\|"share"\|"sell", vehicle, garageId, transfers, locale, format, ui }` | opens the classic action modal over the cinematic scene (Lua grants NUI focus alongside) |
-| `nex:close` | – | force-close UI |
+| `nexdev_garages:nui:open-garage` | see GaragePayload below | open main garage panel (personal/job/gang/impound/private all use this) |
+| `nexdev_garages:nui:open-spawner` | `{ garageId, garageLabel, vehicleType, vehicles: SpawnerVehicle[], locale, format }` | job garage "spawner" list |
+| `nexdev_garages:nui:open-impound-lot` | `{ plate, model, name, lots: string[], timeOptions: number[], locale, format }` | police `iv` command modal |
+| `nexdev_garages:nui:open-private-garages` | `{ garages: PrivGarage[], players: Player[], locale, format }` | `/privategarages` admin UI |
+| `nexdev_garages:nui:open-plate-modal` | `{ plate, locale }` | `/vplate` admin modal |
+| `nexdev_garages:nui:open-sell-offer` | `{ sellerName, vehicleName, plate, price, timeoutSeconds, locale, format }` | buyer-side confirmation for an incoming vehicle sale |
+| `nexdev_garages:nui:sell-offer-ended` | – | dismiss the sell-offer modal (expired / seller left); other views unaffected |
+| `nexdev_garages:nui:cinematic-update` | `{ vehicle: Vehicle, index, total, garageLabel, returnCost, locale, format, ui }` | cinematic garage browser HUD (open + every vehicle switch); overlay only — NUI focus is never taken, input stays in-game |
+| `nexdev_garages:nui:cinematic-close` | – | dismiss the cinematic overlay; other views unaffected |
+| `nexdev_garages:nui:cinematic-wipe` | `{ ui? }` | full-screen single-panel wipe, fired on cinematic entry AND exit; screen fully covered at ~450ms, Lua cuts behind it at WIPE_COVER_MS (550) — keep the timings in sync |
+| `nexdev_garages:nui:cinematic-actions` | `{ open, items: [{id,label,cost?}], selected }` | actions drawer in the cinematic HUD; Lua owns the input, `selected` is 1-based; `{ open: false }` hides it |
+| `nexdev_garages:nui:cinematic-modal` | `{ kind: "rename"\|"transfer"\|"share"\|"sell", vehicle, garageId, transfers, locale, format, ui }` | opens the classic action modal over the cinematic scene (Lua grants NUI focus alongside) |
+| `nexdev_garages:nui:close` | – | force-close UI |
 
 ### GaragePayload
 ```
@@ -58,28 +58,28 @@ Single source of truth between `core/client/app.lua` and the React app.
 
 | callback | body | response |
 |---|---|---|
-| `nex:close` | `{}` | `{}` (releases focus) |
-| `nex:takeOut` | `{ plate }` | `{ ok, notice? }` — handles here / return&drive / impound-release fee server-side |
-| `nex:track` | `{ plate }` | `{ ok }` sets waypoint blip |
-| `nex:goInside` | `{}` | `{ ok }` closes UI + starts interior enter |
-| `nex:getTransferOptions` | `{ plate }` | `{ garages: [{id,label,current}], players: [{id,name}] }` — `current` = vehicle already stored at that garage |
-| `nex:transferGarage` | `{ plate, toGarageId }` | `{ ok, notice? }` |
-| `nex:transferPlayer` | `{ plate, targetId }` | `{ ok, notice? }` |
-| `nex:renameVehicle` | `{ plate, nickname }` | `{ ok, name?, nickname?, defaultName?, notice? }` — personal vehicles only; empty nickname clears custom name |
-| `nex:spawnJobVehicle` | `{ index, livery?, extras? }` | `{ ok }` |
-| `nex:getVehicleSetup` | `{ index }` | `{ liveries: n, extras: number[] }` (client probes model) |
-| `nex:impoundConfirm` | `{ plate, lot, reason, retrievable, timeHours, fee }` | `{ ok }` (police `iv` flow) |
-| `nex:impoundReturnToOwner` | `{ plate }` | `{ ok }` (police at impound garage view) |
-| `nex:privGarage:create` | `{ name, type, owners:[{identifier,name}], coords:{x,y,z,h}|"current", distance }` | `{ ok, garages }` |
-| `nex:privGarage:update` | `{ id, ...same }` | `{ ok, garages }` |
-| `nex:privGarage:delete` | `{ id }` | `{ ok, garages }` |
-| `nex:privGarage:getCoords` | `{}` | `{ x,y,z,h }` current player position |
-| `nex:plateConfirm` | `{ plate, newPlate }` | `{ ok, notice? }` |
-| `nex:sellVehicle` | `{ plate, targetId, price }` | `{ ok, pending?, notice? }` — `pending` = offer sent, buyer must accept before ownership/money move |
-| `nex:sellOfferRespond` | `{ accept: boolean }` | `{ ok, notice? }` — buyer answers the `nex:openSellOffer` popup; accept charges cash or bank |
-| `nex:cinematicModalClosed` | `{}` | `{}` — a cinematic action modal closed (done or cancelled); Lua releases focus and refreshes the cinematic |
+| `nexdev_garages:nui:close` | `{}` | `{}` (releases focus) |
+| `nexdev_garages:nui:take-out` | `{ plate }` | `{ ok, notice? }` — handles here / return&drive / impound-release fee server-side |
+| `nexdev_garages:nui:track` | `{ plate }` | `{ ok }` sets waypoint blip |
+| `nexdev_garages:nui:go-inside` | `{}` | `{ ok }` closes UI + starts interior enter |
+| `nexdev_garages:nui:get-transfer-options` | `{ plate }` | `{ garages: [{id,label,current}], players: [{id,name}] }` — `current` = vehicle already stored at that garage |
+| `nexdev_garages:nui:transfer-garage` | `{ plate, toGarageId }` | `{ ok, notice? }` |
+| `nexdev_garages:nui:transfer-player` | `{ plate, targetId }` | `{ ok, notice? }` |
+| `nexdev_garages:nui:rename-vehicle` | `{ plate, nickname }` | `{ ok, name?, nickname?, defaultName?, notice? }` — personal vehicles only; empty nickname clears custom name |
+| `nexdev_garages:nui:spawn-job-vehicle` | `{ index, livery?, extras? }` | `{ ok }` |
+| `nexdev_garages:nui:get-vehicle-setup` | `{ index }` | `{ liveries: n, extras: number[] }` (client probes model) |
+| `nexdev_garages:nui:impound-confirm` | `{ plate, lot, reason, retrievable, timeHours, fee }` | `{ ok }` (police `iv` flow) |
+| `nexdev_garages:nui:impound-return-to-owner` | `{ plate }` | `{ ok }` (police at impound garage view) |
+| `nexdev_garages:nui:priv-garage-create` | `{ name, type, owners:[{identifier,name}], coords:{x,y,z,h}|"current", distance }` | `{ ok, garages }` |
+| `nexdev_garages:nui:priv-garage-update` | `{ id, ...same }` | `{ ok, garages }` |
+| `nexdev_garages:nui:priv-garage-delete` | `{ id }` | `{ ok, garages }` |
+| `nexdev_garages:nui:priv-garage-get-coords` | `{}` | `{ x,y,z,h }` current player position |
+| `nexdev_garages:nui:plate-confirm` | `{ plate, newPlate }` | `{ ok, notice? }` |
+| `nexdev_garages:nui:sell-vehicle` | `{ plate, targetId, price }` | `{ ok, pending?, notice? }` — `pending` = offer sent, buyer must accept before ownership/money move |
+| `nexdev_garages:nui:sell-offer-respond` | `{ accept: boolean }` | `{ ok, notice? }` — buyer answers the `nexdev_garages:nui:open-sell-offer` popup; accept charges cash or bank |
+| `nexdev_garages:nui:cinematic-modal-closed` | `{}` | `{}` — a cinematic action modal closed (done or cancelled); Lua releases focus and refreshes the cinematic |
 
-Escape key: UI listens for `keydown Escape` → posts `nex:close`.
+Escape key: UI listens for `keydown Escape` → posts `nexdev_garages:nui:close`.
 
 ## CEF constraints honored
 - No `backdrop-filter`, no `:has()`, no native CSS nesting, no `oklch`, no container queries.

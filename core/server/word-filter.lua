@@ -1,5 +1,5 @@
 --
--- NEX Garages — word filter startup diagnostics.
+-- NEX.dev Garages — word filter startup diagnostics.
 --
 
 CreateThread(function()

@@ -1,5 +1,5 @@
 --
--- NEX Garages — client bridge
+-- NEX.dev Garages — client bridge
 -- Every framework / third-party touchpoint on the client, organised as
 -- handler tables: add a new integration by adding an entry, not an elseif.
 --

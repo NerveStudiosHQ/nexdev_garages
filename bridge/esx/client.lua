@@ -1,5 +1,5 @@
 --
--- NEX Garages — ESX client adapter
+-- NEX.dev Garages — ESX client adapter
 --
 
 if (Nex.Config.Framework == "auto" and GetResourceState("es_extended") == "started") or Nex.Config.Framework == "ESX" then

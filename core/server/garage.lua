@@ -1,5 +1,5 @@
 --
--- NEX Garages — server core: vehicle lists, store/takeout validation + payment, transfers.
+-- NEX.dev Garages — server core: vehicle lists, store/takeout validation + payment, transfers.
 --
 
 --

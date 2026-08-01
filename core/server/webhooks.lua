@@ -1,5 +1,5 @@
 --
--- NEX Garages — Discord webhooks
+-- NEX.dev Garages — Discord webhooks
 -- Webhook URLs are read from server.cfg convars so they never live inside
 -- the resource files. Add the ones you want to enable:
 --
@@ -61,7 +61,7 @@ function sendWebhook(playerId, webhookUrl, title, type, data)
   end
 
   local body = {
-    username = "NEX Garages",
+    username = "NEX.dev Garages",
     avatar_url = "",
     content = "",
     embeds = {

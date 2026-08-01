@@ -1,5 +1,5 @@
 --[[
-  NEX Garages — word filter for player-entered text.
+  NEX.dev Garages — word filter for player-entered text.
 
   Checked server-side on:
     - vehicle nicknames (rename)

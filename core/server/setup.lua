@@ -1,5 +1,5 @@
 --
--- NEX Garages — auto-runs the install SQL on resource start (Nex.Config.AutoRunSQL).
+-- NEX.dev Garages — auto-runs the install SQL on resource start (Nex.Config.AutoRunSQL).
 -- All statements are idempotent (IF NOT EXISTS) so re-running is safe.
 --
 

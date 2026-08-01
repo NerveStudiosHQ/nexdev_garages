@@ -1,5 +1,5 @@
 --
--- NEX Garages — cinematic garage: in-world vehicle browser that replaces the
+-- NEX.dev Garages — cinematic garage: in-world vehicle browser that replaces the
 -- list menu when Nex.Config.CinematicGarage.enabled is set. Stored vehicles are
 -- previewed one at a time at the garage spawn point (local-only entities,
 -- invisible to other players) behind a scripted camera, while a slim NUI

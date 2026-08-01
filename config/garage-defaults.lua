@@ -1,5 +1,5 @@
 --[[
-  NEX Garages — shared blip & marker defaults for location config files.
+  NEX.dev Garages — shared blip & marker defaults for location config files.
 ]]
 
 Nex.Config.GarageDefaults = {

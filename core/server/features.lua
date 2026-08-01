@@ -1,5 +1,5 @@
 --
--- NEX Garages — feature helpers (capacity, finance, shared access, pins, mileage, repair)
+-- NEX.dev Garages — feature helpers (capacity, finance, shared access, pins, mileage, repair)
 --
 
 Nex.Features = {}

@@ -1,5 +1,5 @@
 --[[
-  NEX Garages
+  NEX.dev Garages
 ]]
 
 Nex.Config.ParkVehicle = {
