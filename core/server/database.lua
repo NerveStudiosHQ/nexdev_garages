@@ -290,6 +290,55 @@ function Nex.DB.DeleteVehicle(plate)
   return MySQL.update.await(q("DELETE FROM @table WHERE plate = ?"), { plate })
 end
 
+local vehicleColumns
+
+-- The vehicles table differs between frameworks and between forks of the same
+-- framework (Qbox has `garage` and `hash`, ESX has `type` and `stored`, and
+-- several columns are added by this resource's install SQL). Reading the real
+-- column list once lets CreateVehicle write whatever this server actually has.
+---@return table<string, boolean> lowercase column names
+local function getVehicleColumns()
+  if vehicleColumns then return vehicleColumns end
+
+  vehicleColumns = {}
+  local rows = MySQL.query.await(
+    "SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
+    { Nex.Bridge.VehiclesTable }
+  ) or {}
+
+  for _, row in ipairs(rows) do
+    local name = row.name or row.COLUMN_NAME
+    if name then vehicleColumns[tostring(name):lower()] = true end
+  end
+
+  return vehicleColumns
+end
+
+-- Insert a brand new vehicle row, silently dropping columns this table lacks
+---@param values table<string, any> column -> value
+---@return integer|nil insertId
+function Nex.DB.CreateVehicle(values)
+  local columns = getVehicleColumns()
+  local names, placeholders, params = {}, {}, {}
+
+  for column, value in pairs(values) do
+    if columns[column:lower()] then
+      names[#names + 1] = ("`%s`"):format(column)
+      placeholders[#placeholders + 1] = "?"
+      params[#params + 1] = value
+    end
+  end
+
+  if #names == 0 then return nil end
+
+  return MySQL.insert.await(
+    ("INSERT INTO %s (%s) VALUES (%s)"):format(
+      Nex.Bridge.VehiclesTable, table.concat(names, ", "), table.concat(placeholders, ", ")
+    ),
+    params
+  )
+end
+
 --
 -- Row helpers
 --

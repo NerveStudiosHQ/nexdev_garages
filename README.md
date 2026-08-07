@@ -99,6 +99,7 @@ Command names are configurable in `config/commands.lua` / `config/impound.lua`
 | `/garagesadmin` | Admins | In-game garage editor |
 | `/privategarages` | Admins / configured jobs | Create & manage private garages |
 | `/aplate` | Admins | Change a vehicle's plate |
+| `/givevehicle [id] [garage]` | Admins | Park the vehicle you are driving in that player's garage, keeping its mods and condition. The garage is optional and defaults to the first one matching the vehicle's type |
 | `/returnvehicle` | Admins | Force a vehicle back into its garage |
 | `/dbdv` | Admins | Delete the closest vehicle from the database |
 | `/setjobvehicle` / `/deletejobvehicle` | Admins | Convert the current vehicle to/from a job vehicle |

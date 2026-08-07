@@ -40,21 +40,13 @@ local function randomPlateChars(length)
   return table.concat(out)
 end
 
-lib.callback.register("nexdev_garages:server:spawner-plate", function(src, prefix)
-  -- Only for players currently at a job spawner they can access
-  local allowed = false
-  for garageId, garage in pairs(Nex.Garages or {}) do
-    if garage.garageType == "job" and garage.vehiclesType == "spawner" then
-      local ok = IsGarageAccessibleToPlayer(src, garageId)
-      if ok and Nex.Security.IsPlayerNearGarage(src, garage) then
-        allowed = true
-        break
-      end
-    end
-  end
-  if not allowed then return false end
-
+-- Builds a plate no vehicle row is using yet. Falls back to the last attempt
+-- after 25 tries — callers that must not collide re-check with PlateExists.
+---@param prefix? string up to 6 leading characters
+---@return string plate
+function Nex.GeneratePlate(prefix)
   local plate
+
   for _ = 1, 25 do
     if prefix and type(prefix) == "string" and prefix ~= "" then
       local prefixUpper = prefix:upper():sub(1, 6)
@@ -69,6 +61,23 @@ lib.callback.register("nexdev_garages:server:spawner-plate", function(src, prefi
   end
 
   return plate
+end
+
+lib.callback.register("nexdev_garages:server:spawner-plate", function(src, prefix)
+  -- Only for players currently at a job spawner they can access
+  local allowed = false
+  for garageId, garage in pairs(Nex.Garages or {}) do
+    if garage.garageType == "job" and garage.vehiclesType == "spawner" then
+      local ok = IsGarageAccessibleToPlayer(src, garageId)
+      if ok and Nex.Security.IsPlayerNearGarage(src, garage) then
+        allowed = true
+        break
+      end
+    end
+  end
+  if not allowed then return false end
+
+  return Nex.GeneratePlate(prefix)
 end)
 
 --

@@ -142,6 +142,7 @@ local ACTION_FILTERS = {
   "share_remove",
   "sell",
   "auto_impound",
+  "give_vehicle",
   "import_garages",
 }
 
