@@ -68,6 +68,119 @@ local function resolveOwnership(src, row)
   return false, ""
 end
 
+--
+-- Vehicle types (car / air / sea)
+--
+-- The vehicle class natives only exist client-side, so models the server has
+-- never seen are resolved by asking a client, then cached so repeat garage
+-- views, stores and takeouts cost no round trip.
+--
+-- The cache is per player, not global: a modified client that lies about a
+-- model then only misplaces its own vehicles, instead of hiding that model from
+-- every other player's garages. Nex.Config.VehicleTypes is checked first and is
+-- never overridden by a client, so server owners can pin any model themselves.
+--
+
+local vehicleTypeCache = {} -- src -> { [model key] = "car"|"air"|"sea" }
+
+AddEventHandler("playerDropped", function()
+  vehicleTypeCache[source] = nil
+end)
+
+---@param src integer
+---@param models table<integer, string|number> model column values
+---@return table<string|number, string> model key -> "car"|"air"|"sea"
+local function resolveVehicleTypes(src, models)
+  local cache = vehicleTypeCache[src]
+  if not cache then
+    cache = {}
+    vehicleTypeCache[src] = cache
+  end
+
+  local pending, queued = {}, {}
+
+  for _, model in ipairs(models) do
+    local key = VehicleModelKey(model)
+    if key ~= nil and not queued[key] and cache[key] == nil and not VehicleTypeOverride(model) then
+      queued[key] = true
+      pending[#pending + 1] = model
+    end
+  end
+
+  if #pending > 0 then
+    -- The client answers positionally, so nothing depends on how a model
+    -- survives the round trip
+    local resolved = lib.callback.await("nexdev_garages:client:vehicle-types-resolve", src, pending)
+    if type(resolved) == "table" then
+      for index, model in ipairs(pending) do
+        local key = VehicleModelKey(model)
+        local vehicleType = NormalizeVehicleType(resolved[index])
+        if key ~= nil and vehicleType then
+          cache[key] = vehicleType
+        end
+      end
+    end
+  end
+
+  local out = {}
+  for _, model in ipairs(models) do
+    local key = VehicleModelKey(model)
+    if key ~= nil then
+      out[key] = VehicleTypeOverride(model) or cache[key] or "car"
+    end
+  end
+
+  return out
+end
+
+-- Batch form: resolves a whole list in one round trip instead of one each
+---@param src integer
+---@param models table<integer, string|number> model column values
+---@return table<string|number, string> model key -> "car"|"air"|"sea"
+function Nex.ResolveVehicleTypes(src, models)
+  return resolveVehicleTypes(src, models)
+end
+
+---@param src integer
+---@param model string|number|nil|false
+---@return string "car"|"air"|"sea"
+function Nex.ResolveVehicleType(src, model)
+  local key = VehicleModelKey(model)
+  if key == nil then return "car" end
+
+  return resolveVehicleTypes(src, { model })[key] or "car"
+end
+
+-- A vehicle parked in a garage that cannot hold its type — filed there before
+-- types were enforced, or left behind when the garage was retyped — is
+-- retrievable from any garage of the right type, so it can never strand. Taking
+-- it out re-homes it there and the vehicle stops being misfiled.
+---@param row table
+---@param vehicleType string
+---@return boolean
+local function isMisfiledVehicle(row, vehicleType)
+  local storedGarageId = Nex.DB.RowGarageId(row)
+  if not storedGarageId or storedGarageId == "" then return false end
+
+  local storedGarage = GetGarage(storedGarageId)
+  if not storedGarage then return false end
+
+  return not GarageAllowsVehicleType(storedGarage, vehicleType)
+end
+
+-- Boats belong in boat garages, aircraft in hangars, everything else in car
+-- garages — used for list views, storing, takeout and transfers alike.
+---@param src integer
+---@param garage table|nil
+---@param model string|number|nil|false
+---@return boolean ok, string|nil notice
+local function validateVehicleTypeForGarage(src, garage, model)
+  local garageType = GarageVehicleType(garage)
+  if Nex.ResolveVehicleType(src, model) == garageType then return true end
+
+  return false, localeFormat(Locale.insertVehicleTypeError, Locale[garageType] or garageType)
+end
+
 ---@param src integer
 ---@param row table
 ---@return boolean
@@ -113,6 +226,11 @@ local function attachStates(rows, garageId, uniqueLocations, src)
 
   for _, row in ipairs(rows) do
     row.state = Nex.DB.RowState(row, garageId, uniqueLocations)
+    -- Misfiled vehicles are handed back here instead of pointing the player at a
+    -- garage that no longer lists them (see isMisfiledVehicle)
+    if row.state == "elsewhere" and row.misfiled then
+      row.state = "here"
+    end
     if row.state == "impounded" or row.state == "elsewhere" then
       row.location = row.garage_id
     else
@@ -175,11 +293,36 @@ lib.callback.register("nexdev_garages:server:menu-fetch", function(src, garageId
     end
   end
 
-  -- In unique-location mode job/gang garages only show vehicles parked there or left out
+  -- A garage only ever lists its own vehicle type: no boats in car garages, no
+  -- cars in hangars. Resolved from the model, so it also covers rows that were
+  -- parked in the wrong garage before this was enforced. Runs before the
+  -- unique-location pass below, which has to know what is misfiled.
+  do
+    local garageVehicleType = GarageVehicleType(garage)
+    local models = {}
+    for _, row in ipairs(rows) do
+      models[#models + 1] = Nex.Bridge.Server.GetModelColumn(row)
+    end
+
+    local types = resolveVehicleTypes(src, models)
+    local filtered = {}
+    for _, row in ipairs(rows) do
+      local key = VehicleModelKey(Nex.Bridge.Server.GetModelColumn(row))
+      local vehicleType = key ~= nil and types[key] or "car"
+      if vehicleType == garageVehicleType then
+        row.misfiled = isMisfiledVehicle(row, vehicleType)
+        filtered[#filtered + 1] = row
+      end
+    end
+    rows = filtered
+  end
+
+  -- In unique-location mode job/gang garages only show vehicles parked there or
+  -- left out — plus misfiled ones, since this garage is now their right home
   if (garage.garageType == "job" or garage.garageType == "gang") and garage.uniqueLocations then
     local filtered = {}
     for _, row in ipairs(rows) do
-      if row.garage_id == garageId or row.in_garage == 0 or row.impound == 1 then
+      if row.garage_id == garageId or row.in_garage == 0 or row.impound == 1 or row.misfiled then
         filtered[#filtered + 1] = row
       end
     end
@@ -300,6 +443,12 @@ local function validateStore(src, plate, garageId, model, requireNearbyEntity)
         return { ok = false, notice = Locale.vehicleStoreError }
       end
     end
+  end
+
+  local typeOk, typeNotice = validateVehicleTypeForGarage(src, garage, model or Nex.Bridge.Server.GetModelColumn(row))
+  if not typeOk then
+    debugPrint("store rejected: wrong vehicle type for garage", garageId, GarageVehicleType(garage))
+    return { ok = false, notice = typeNotice }
   end
 
   local classOk, classNotice = validateVehicleClassForGarage(src, garage, model or Nex.Bridge.Server.GetModelColumn(row))
@@ -472,6 +621,15 @@ lib.callback.register("nexdev_garages:server:vehicle-takeout", function(src, pla
     return { ok = false, notice = Locale.vehicleNotYoursError }
   end
 
+  -- A garage only hands back its own vehicle type. The list is already filtered,
+  -- so this only trips on stale UI or a spoofed plate — an impound release skips
+  -- it above, because a lot has to return whatever the police put in it.
+  local vehicleType = Nex.ResolveVehicleType(src, model)
+  if not GarageAllowsVehicleType(garage, vehicleType) then
+    local garageType = GarageVehicleType(garage)
+    return { ok = false, notice = localeFormat(Locale.takeoutVehicleTypeError, Locale[garageType] or garageType) }
+  end
+
   local financeBlocked, financeNotice = Nex.Features.FinanceBlocks(row, "takeout")
   if financeBlocked then
     return { ok = false, notice = financeNotice }
@@ -512,7 +670,9 @@ lib.callback.register("nexdev_garages:server:vehicle-takeout", function(src, pla
       return { ok = false, notice = Locale.actionNotAllowedError }
     end
   else
-    if garage.uniqueLocations and row.garage_id ~= garageId then
+    -- Misfiled vehicles are the exception: this garage matches their type, the
+    -- one they are filed under does not, so it hands them back and re-homes them
+    if garage.uniqueLocations and row.garage_id ~= garageId and not isMisfiledVehicle(row, vehicleType) then
       return { ok = false, notice = Locale.actionNotAllowedError }
     end
 
@@ -612,7 +772,7 @@ local function isPlayerNearby(src, targetSrc, radius)
   return #(GetEntityCoords(ped) - GetEntityCoords(targetPed)) <= radius
 end
 
-lib.callback.register("nexdev_garages:server:transfer-fetch", function(src, plate, currentGarageId)
+lib.callback.register("nexdev_garages:server:transfer-fetch", function(src, plate, _currentGarageId)
   local options = { garages = {}, players = {} }
 
   local row = Nex.DB.GetVehicleByPlate(plate)
@@ -622,13 +782,15 @@ lib.callback.register("nexdev_garages:server:transfer-fetch", function(src, plat
   if origin ~= "personal" then return options end
 
   if Nex.Config.Transfers.betweenGarages then
-    local current = GetGarage(currentGarageId)
     local vehicleGarageId = Nex.DB.RowGarageId(row)
     local vehicleStored = Nex.DB.IsVehicleStored(row)
+    -- Destinations follow the vehicle's own type, not the type of the garage
+    -- being browsed, so a boat is only ever offered other boat garages.
+    local vehicleType = Nex.ResolveVehicleType(src, Nex.Bridge.Server.GetModelColumn(row))
 
     for garageId, garage in pairs(Nex.Garages) do
       local include = garage.garageType == "personal"
-        and garage.type == (current and current.type or "car")
+        and GarageAllowsVehicleType(garage, vehicleType)
 
       if include and vehicleStored and garageId == vehicleGarageId then
         include = false
@@ -658,7 +820,7 @@ lib.callback.register("nexdev_garages:server:transfer-fetch", function(src, plat
       for _, priv in ipairs(GetPrivateGaragesForPlayer(identifier)) do
         if not (vehicleStored and priv.name == vehicleGarageId) then
           local target = GetGarage(priv.name)
-          local include = target ~= nil
+          local include = target ~= nil and GarageAllowsVehicleType(target, vehicleType)
 
           if include and GarageUsesVehicleClasses(target) then
             local model = Nex.Bridge.Server.GetModelColumn(row)
@@ -727,6 +889,11 @@ lib.callback.register("nexdev_garages:server:transfer-to-garage", function(src, 
     if not privAllowed then
       return { ok = false, notice = Locale.actionNotAllowedError }
     end
+  end
+
+  local typeOk, typeNotice = validateVehicleTypeForGarage(src, target, Nex.Bridge.Server.GetModelColumn(row))
+  if not typeOk then
+    return { ok = false, notice = typeNotice }
   end
 
   local classOk, classNotice = validateVehicleClassForGarage(src, target, Nex.Bridge.Server.GetModelColumn(row))

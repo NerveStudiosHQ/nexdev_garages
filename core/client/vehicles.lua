@@ -2,15 +2,70 @@
 -- NEX.dev Garages — vehicle helpers: stats capture/apply, class checks, closest vehicle.
 --
 
--- GTA vehicle classes: 14 = boats, 15 = helicopters, 16 = planes
+-- Garage type of a live entity: config override first, then the game class
 ---@param vehicle integer
 ---@return "car"|"air"|"sea"
 function GetGarageTypeOfVehicle(vehicle)
-  local class = GetVehicleClass(vehicle)
-  if class == 14 then return "sea" end
-  if class == 15 or class == 16 then return "air" end
-  return "car"
+  local override = VehicleTypeOverride(GetEntityArchetypeName(vehicle))
+  if override then return override end
+
+  return VehicleTypeFromClass(GetVehicleClass(vehicle))
 end
+
+-- Same answer from a spawn name or model hash. GetVehicleClassFromName reads the
+-- archetype straight out of the cdimage, so nothing has to be loaded or spawned.
+-- Unknown models fall back to "car" — a vehicle must never become invisible in
+-- every garage just because its class could not be read.
+---@param model string|number|nil|false
+---@return "car"|"air"|"sea"
+function GetGarageTypeOfModel(model)
+  local override = VehicleTypeOverride(model)
+  if override then return override end
+
+  local key = VehicleModelKey(model)
+  if key == nil then return "car" end
+
+  local hash = convertModelToHash(key)
+  if not IsModelInCdimage(hash) then return "car" end
+
+  return VehicleTypeFromClass(GetVehicleClassFromName(hash))
+end
+
+-- The vehicle class natives are client-only, so the server resolves models it
+-- has never seen by asking a client once and caching the answer.
+--
+-- Answers positionally: out[i] is the type of models[i]. Matching on the model
+-- itself would be fragile, since ESX rows carry the model as a number.
+lib.callback.register("nexdev_garages:client:vehicle-types-resolve", function(models)
+  local out = {}
+  for index = 1, #(models or {}) do
+    out[index] = GetGarageTypeOfModel(models[index])
+  end
+  return out
+end)
+
+-- Admin /givevehicle: captures the vehicle the admin is driving so the row
+-- written for the receiving player carries its real model, mods and condition.
+-- The class comes off the live entity, which is more reliable than a model
+-- lookup for addons.
+lib.callback.register("nexdev_garages:client:vehicle-capture", function()
+  local vehicle = cache.vehicle
+  if not vehicle or vehicle == 0 then return false end
+  if GetPedInVehicleSeat(vehicle, -1) ~= cache.ped then return false end
+
+  -- Spawn name where the archetype exposes one, model hash otherwise — never
+  -- nil, which the label lookup would choke on
+  local model = GetEntityArchetypeName(vehicle)
+  if not model or model == "" then model = GetEntityModel(vehicle) end
+
+  return {
+    model = model,
+    plate = trimPlate(Nex.Bridge.Client.GetPlate(vehicle) or ""),
+    label = Nex.Bridge.Client.GetVehicleLabel(model),
+    type = GetGarageTypeOfVehicle(vehicle),
+    stats = GetVehicleStatsForSave(vehicle),
+  }
+end)
 
 -- Collect everything we persist about a vehicle when storing/impounding it
 ---@param vehicle integer

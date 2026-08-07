@@ -130,10 +130,11 @@ RegisterNetEvent("nexdev_garages:client:menu-store-request", function(garageId, 
   local garage = garages[garageId]
   if not garage then return end
 
-  -- Vehicle class must match the garage type (car/air/sea)
-  local vehicleGarageType = GetGarageTypeOfVehicle(vehicle)
-  if garage.type and vehicleGarageType ~= garage.type then
-    return Nex.Bridge.Client.Notify(localeFormat(Locale.insertVehicleTypeError, Locale[garage.type] or garage.type), "error")
+  -- Vehicle class must match the garage type (car/air/sea); the server checks
+  -- this again in validateStore
+  if not GarageAllowsVehicleType(garage, GetGarageTypeOfVehicle(vehicle)) then
+    local garageType = GarageVehicleType(garage)
+    return Nex.Bridge.Client.Notify(localeFormat(Locale.insertVehicleTypeError, Locale[garageType] or garageType), "error")
   end
 
   if GarageUsesVehicleClasses(garage) then

@@ -67,6 +67,20 @@ Nex.Config.VehicleImageLinks = {
   -- ["spawnName"] = "https://example.com/vehicle.png",
 }
 
+-- ── Vehicle types (car / air / sea) ───────────────────────────────────────────
+-- Every garage has a `type` and only lists, accepts and hands back vehicles of
+-- that type: boat garages hold boats, hangars hold helicopters and planes, car
+-- garages hold everything else.
+--
+-- The type is read from the game's own vehicle class (14 = boats, 15 = helis,
+-- 16 = planes). Only add entries here for addon vehicles that ship with the
+-- wrong class — for example a jetski built on a car chassis. Entries listed
+-- here are authoritative: the server uses them without asking a client.
+Nex.Config.VehicleTypes = {
+  -- ["mycustomboat"] = "sea",
+  -- ["mycustomheli"] = "air",
+}
+
 -- ── Speed-based vehicle classes (fInitialDriveMaxFlatVel from handling) ───────
 -- Garages can set vehicleClasses = { "C", "D" } to restrict which tiers may park there.
 -- Leave vehicleClasses empty / omit it to allow every class.

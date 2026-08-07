@@ -51,9 +51,21 @@ lib.callback.register("nexdev_garages:server:interior-enter", function(src, gara
   local rows = getInteriorVehicleRows(garage, identifier, jobName, gangName, grade)
 
   local uniqueLocations = garage.uniqueLocations ~= false
+
+  -- The showroom only puts this garage's own vehicle type on display, so a
+  -- legacy row filed in the wrong garage never ends up parked inside it
+  local garageVehicleType = GarageVehicleType(garage)
+  local models = {}
+  for _, row in ipairs(rows) do
+    models[#models + 1] = Nex.Bridge.Server.GetModelColumn(row)
+  end
+  local types = Nex.ResolveVehicleTypes(src, models)
+
   local parked = {}
   for _, row in ipairs(rows) do
-    if Nex.DB.IsVehicleParkedAtGarage(row, garageId, uniqueLocations) then
+    local key = VehicleModelKey(Nex.Bridge.Server.GetModelColumn(row))
+    local vehicleType = key ~= nil and types[key] or "car"
+    if vehicleType == garageVehicleType and Nex.DB.IsVehicleParkedAtGarage(row, garageId, uniqueLocations) then
       parked[#parked + 1] = row
     end
   end

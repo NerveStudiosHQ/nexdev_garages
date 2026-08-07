@@ -380,6 +380,87 @@ function debugPrint(...)
 end
 
 --
+-- Vehicle types (car / air / sea)
+--
+-- Every garage carries a `type` and only lists, accepts and hands back vehicles
+-- of that type. The type comes from the game's vehicle class; config/vehicles.lua
+-- Nex.Config.VehicleTypes overrides addons that ship with the wrong class.
+--
+
+local VEHICLE_TYPES = { car = true, air = true, sea = true }
+
+---@param value any
+---@return string|nil "car"|"air"|"sea"
+function NormalizeVehicleType(value)
+  if type(value) ~= "string" then return nil end
+  local vehicleType = value:lower()
+  if VEHICLE_TYPES[vehicleType] then return vehicleType end
+  return nil
+end
+
+---@param garage table|nil
+---@return string "car"|"air"|"sea" — untyped garages are car garages
+function GarageVehicleType(garage)
+  return NormalizeVehicleType(garage and garage.type) or "car"
+end
+
+-- GTA vehicle classes: 14 = boats, 15 = helicopters, 16 = planes
+---@param class integer|nil
+---@return string "car"|"air"|"sea"
+function VehicleTypeFromClass(class)
+  if class == 14 then return "sea" end
+  if class == 15 or class == 16 then return "air" end
+  return "car"
+end
+
+-- Normalized lookup key for a model column value (spawn name on QB, hash on ESX)
+---@param model string|number|nil|false
+---@return string|number|nil
+function VehicleModelKey(model)
+  if type(model) == "number" then return model end
+  if type(model) ~= "string" or model == "" then return nil end
+  return model:lower()
+end
+
+local vehicleTypeOverrides
+
+-- Spawn names are indexed under both the lowercase name and its hash so the
+-- lookup also resolves rows that store the model as a number.
+local function buildVehicleTypeOverrides()
+  local out = {}
+
+  for model, value in pairs(Nex.Config.VehicleTypes or {}) do
+    local vehicleType = NormalizeVehicleType(value)
+    local key = VehicleModelKey(model)
+    if vehicleType and key ~= nil then
+      out[key] = vehicleType
+      out[convertModelToHash(key)] = vehicleType
+    end
+  end
+
+  return out
+end
+
+---@param model string|number|nil|false
+---@return string|nil "car"|"air"|"sea" — nil when the model has no override
+function VehicleTypeOverride(model)
+  local key = VehicleModelKey(model)
+  if key == nil then return nil end
+
+  vehicleTypeOverrides = vehicleTypeOverrides or buildVehicleTypeOverrides()
+
+  return vehicleTypeOverrides[key] or vehicleTypeOverrides[convertModelToHash(key)]
+end
+
+---@param garage table|nil
+---@param vehicleType string|nil
+---@return boolean
+function GarageAllowsVehicleType(garage, vehicleType)
+  if not garage then return true end
+  return GarageVehicleType(garage) == (NormalizeVehicleType(vehicleType) or "car")
+end
+
+--
 -- Speed-class helpers (fInitialDriveMaxFlatVel tiers from config/vehicles.lua)
 --
 
