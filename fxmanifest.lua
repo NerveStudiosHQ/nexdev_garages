@@ -5,7 +5,7 @@ lua54 "yes"
 name "nexdev_garages"
 author "NEX.dev (donk & 6disr)"
 description "Garage & impound system for QBCore / Qbox / ESX"
-version "1.1.0"
+version "1.1.1"
 
 shared_scripts {
   "@ox_lib/init.lua",

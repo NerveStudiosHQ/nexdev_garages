@@ -13,6 +13,29 @@ adheres to [Semantic Versioning](https://semver.org/).
 > subheadings — those map to the sections of the Discord announcement. Anything
 > written outside them still gets posted, it just lands under Notes.
 
+## v1.1.1 — 2026-08-07
+
+### Added
+- `/givevehicle [player id] [garage]` parks the vehicle you are driving in
+  another player's garage, keeping its mods, condition and mileage. The garage
+  is optional and defaults to the first one matching the vehicle's type.
+- `Nex.Config.VehicleTypes` in `config/vehicles.lua` pins addon vehicles that
+  ship with the wrong vehicle class to the garage type they belong in.
+
+### Fixed
+- Garages only list, accept and hand back their own vehicle type again. Boats no
+  longer show up in car garages and cars no longer show up in hangars, and the
+  same rule now covers storing, taking out, transfers and the walk-in showroom.
+- Garage transfers offer destinations matching the vehicle's own type instead of
+  the type of the garage being browsed, so a boat is never offered a car garage.
+
+### Notes
+- Vehicles already parked in a garage that cannot hold them stay listed and
+  retrievable at any garage of the correct type, and are re-homed there the
+  first time they are taken out. Nothing has to be moved by hand.
+- Impound lots are deliberately left unfiltered: a lot returns whatever was
+  impounded into it, whatever type it is.
+
 ## v1.1.0 — 2026-07-27
 
 ### Added
